@@ -12,3 +12,4 @@
 | 날짜 | 변경 내용 | 대상 | 사유 |
 |------|----------|------|------|
 | 2026-07-16 | 초기 구성 (에이전트 4: feature-builder·vision-engineer·qa-verifier·docs-marketer / 스킬 2: aircast-dev·aircast-architecture) | 전체 | 로드맵(참가자·룸/QR·후면캠 제어·GitHub 다국어) 착수 |
+| 2026-07-16 | E1~E4 전체 구현·검증·머지 (chat/presence/participant guard, rooms+upload+QR, 호모그래피 후면캠, 영문 기본 4개 국어 README) | server.js·app.js·join/room/gesture/page.html·README* | 로드맵 1차 완료. 실기기 확인 잔여: 후면캠 캘리브 실사용, iOS 채팅 오버레이, QR 스캔 |
