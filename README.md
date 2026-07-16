@@ -34,6 +34,7 @@ One tiny Node.js file. **Zero npm dependencies.** Share a QR code and go.
 | 🎤 | **Voice control** | "Next", "page 15", "scroll down", or say a slide's name to jump (Korean built in, easy to extend) |
 | 🖐 | **Hand gestures** | MediaPipe in-browser: swipe = navigate, point = laser, pinch = click, fist = scroll — with live skeleton overlay |
 | 🎯 | **Rear-camera screen mapping** | Point the phone's rear camera at the projector, tap the 4 screen corners once — your hand *on the projected screen* becomes the laser/cursor (perspective homography, solved in ~30 lines) |
+| 🛡 | **Admin & 24h room lifetime** | Rooms auto-expire after 24h (data kept, public access blocked); `/admin` console lists, views, renews, or purges any room |
 | ▦ | **Pixel grid & one-way lock** | Debug overlay for pixel-perfect alignment; lock the presenter against local input |
 
 ## 🚀 Quick Start

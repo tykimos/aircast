@@ -9,6 +9,8 @@
   const isPresent = ROLE === "present";
   const isCtl = ROLE === "control";               // participant는 보기+채팅 전용(조작 emit 없음)
   const ROOM = new URLSearchParams(location.search).get("room") || "main";
+  const ADMIN_K = new URLSearchParams(location.search).get("k") || "";       // 관리자 열람(만료 룸 우회)
+  const deckURL = (extra) => "slides.json?room=" + encodeURIComponent(ROOM) + (ADMIN_K ? "&k=" + encodeURIComponent(ADMIN_K) : "") + (extra || "");
 
   const stage = document.getElementById("stage");
   const idxLabel = document.getElementById("idx");
@@ -89,7 +91,7 @@
     else if (deviceEl) { applying = true; deviceEl.scrollTop += dy * deviceEl.clientHeight; requestAnimationFrame(() => { applying = false; }); }
   }
   function reloadSlides() {
-    fetch("slides.json?room=" + encodeURIComponent(ROOM) + "&ts=" + Date.now()).then((r) => r.json()).then((data) => {
+    fetch(deckURL("&ts=" + Date.now())).then((r) => r.json()).then((data) => {
       slides = data.slides || []; buildPageSelect();
       let c = cur < 0 ? 0 : Math.min(cur, slides.length - 1); if (c < 0) c = 0;
       cur = -1; go(c, true);
@@ -612,12 +614,20 @@
   // ---------- 시작 ----------
   stage.addEventListener("scroll", onScroll, { passive: true });
   bindPointer();
-  fetch("slides.json?room=" + encodeURIComponent(ROOM)).then(r => r.json()).then(data => {
+  fetch(deckURL()).then(r => {
+    if (r.status === 410) throw new Error("EXPIRED");
+    return r.json();
+  }).then(data => {
     slides = data.slides || [];
     document.title = (data.title || "AirCast") + (isPresent ? "" : isCtl ? " · 제어" : " · 참가");
     buildPageSelect();
     reportSize(); go(0, true);
     if (pending) { handle(pending); pending = null; }
-  }).catch(() => { ensure(); deviceEl.innerHTML = '<div class="err">slides.json 로드 실패</div>'; });
+  }).catch((e) => {
+    ensure();
+    deviceEl.innerHTML = (e && e.message === "EXPIRED")
+      ? '<div class="err">⏳ 이 룸은 만료되었습니다 (24시간 경과).<br>발표자에게 새 룸을 요청하세요.</div>'
+      : '<div class="err">slides.json 로드 실패</div>';
+  });
   connect();
 })();

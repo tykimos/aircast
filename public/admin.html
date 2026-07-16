@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>관리자 · AirCast</title>
+<style>
+  :root{--blue:#3182F6;--blue7:#1B64DA;--ink:#191F28;--sub:#4E5968;--weak:#8B95A1;--line:#E5E8EB;--bg:#F2F4F6;--red:#E0342B;--green:#16a34a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{touch-action:manipulation;font-family:inherit;cursor:pointer}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",sans-serif;background:var(--bg);color:var(--ink);
+    -webkit-font-smoothing:antialiased;min-height:100dvh}
+  .wrap{max-width:680px;margin:0 auto;padding:18px 14px calc(40px + env(safe-area-inset-bottom))}
+  h1{font-size:20px;font-weight:800;display:flex;align-items:center;gap:8px}
+  h1 small{font-size:11px;color:var(--weak);font-weight:700}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
+  .row{display:flex;gap:8px}
+  .row input{flex:1;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:14px;outline:none;min-width:0}
+  .row button{flex:0 0 auto;padding:0 18px;border:none;border-radius:12px;background:var(--blue);color:#fff;font-size:14px;font-weight:800}
+  #status{font-size:12px;font-weight:700;color:var(--weak);min-height:15px;margin-top:8px}
+  .rooms{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+  .rm{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .rm .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .rm .id{font-size:16px;font-weight:800;color:var(--blue);letter-spacing:.03em}
+  .badge{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:12px}
+  .b-live{background:#E7F8EF;color:var(--green)}
+  .b-dead{background:#FDEBEA;color:var(--red)}
+  .rm .meta{font-size:11.5px;color:var(--weak);font-weight:600;margin-top:4px}
+  .rm .acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .rm .acts a,.rm .acts button{font-size:12px;font-weight:800;padding:8px 11px;border-radius:9px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);text-decoration:none}
+  .rm .acts .del{color:var(--red);border-color:#f3c3c0}
+  .rm .acts .rn{color:var(--blue);border-color:#BBD6FB}
+  .empty{text-align:center;color:var(--weak);font-weight:700;padding:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛡 AirCast 관리자 <small>룸은 24시간 뒤 파기(접근 차단) — 여기서만 열람·연장·영구삭제</small></h1>
+
+  <div class="card">
+    <div class="row">
+      <input id="tok" type="password" placeholder="관리자 토큰 (서버 data/admin.json)" />
+      <button id="login">접속</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="rooms" id="rooms"></div>
+</div>
+
+<script>
+(function(){
+  const $=(i)=>document.getElementById(i);
+  let TOKEN = localStorage.getItem("psAdminTok") || "";
+  if (TOKEN) $("tok").value = TOKEN;
+  const setStatus=(t,ok)=>{ $("status").textContent=t; $("status").style.color = ok ? "var(--green)" : "var(--weak)"; };
+  const fmt=(ts)=>{ if(!ts) return "—"; const d=new Date(ts); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
+  const remain=(exp)=>{ if(!exp) return "무제한"; const ms=exp-Date.now(); if(ms<=0) return "만료됨";
+    const h=Math.floor(ms/3600e3), m=Math.floor(ms%3600e3/60e3); return h+"시간 "+m+"분 남음"; };
+
+  async function api(path, body){
+    const r = await fetch(path, body
+      ? { method:"POST", headers:{"Content-Type":"application/json","X-Admin-Token":TOKEN}, body:JSON.stringify(body) }
+      : { headers:{"X-Admin-Token":TOKEN} });
+    if (r.status===401) throw new Error("토큰이 올바르지 않습니다");
+    return r.json();
+  }
+
+  async function load(){
+    setStatus("불러오는 중…");
+    try{
+      const d = await api("/api/admin/rooms");
+      localStorage.setItem("psAdminTok", TOKEN);
+      const box=$("rooms"); box.textContent="";
+      if(!d.rooms.length){ box.innerHTML='<div class="empty">룸이 없습니다</div>'; setStatus("연결됨 · 룸 0개", true); return; }
+      d.rooms.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach((r)=>{
+        const el=document.createElement("div"); el.className="rm";
+        el.innerHTML =
+          '<div class="top"><span class="id">'+r.id+'</span>'+
+          '<span class="badge '+(r.expired?"b-dead":"b-live")+'">'+(r.expired?"⏳ 파기됨(관리자만)":"🟢 활성 · "+remain(r.expiresAt))+'</span></div>'+
+          '<div class="meta">생성 '+fmt(r.createdAt)+' · 슬라이드 '+r.slides+'장 · 자산 '+r.assets+'개</div>'+
+          '<div class="acts">'+
+            '<a target="_blank" href="/present?room='+r.id+'&k='+encodeURIComponent(TOKEN)+'">🎥 보기</a>'+
+            '<a target="_blank" href="/page?room='+r.id+'&k='+encodeURIComponent(TOKEN)+'">📄 덱</a>'+
+            '<button class="rn" data-rn="'+r.id+'">♻️ 24h 연장</button>'+
+            '<button class="del" data-del="'+r.id+'">🗑 영구삭제</button>'+
+          '</div>';
+        box.appendChild(el);
+      });
+      setStatus("연결됨 · 룸 "+d.rooms.length+"개 (TTL "+(d.ttlMs/3600e3)+"h)", true);
+    }catch(e){ setStatus(String(e.message||e)); $("rooms").textContent=""; }
+  }
+
+  $("rooms").addEventListener("click", async (e)=>{
+    const t=e.target;
+    try{
+      if(t.dataset.rn){ await api("/api/admin/renew",{id:t.dataset.rn}); setStatus(t.dataset.rn+" 24h 연장됨",true); load(); }
+      else if(t.dataset.del){ if(confirm(t.dataset.del+" 룸을 영구 삭제할까요? (복구 불가)")){ await api("/api/admin/delete",{id:t.dataset.del}); setStatus("삭제됨",true); load(); } }
+    }catch(err){ setStatus(String(err.message||err)); }
+  });
+
+  $("login").onclick=()=>{ TOKEN=$("tok").value.trim(); if(TOKEN) load(); };
+  $("tok").addEventListener("keydown",(e)=>{ if(e.key==="Enter") $("login").click(); });
+  if(TOKEN) load();
+})();
+</script>
+</body>
+</html>

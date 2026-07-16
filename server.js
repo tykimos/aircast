@@ -49,6 +49,34 @@ function deckPath(room) {                          // main(기본)은 루트 sli
   const p = path.join(ROOMS_DIR, room, "slides.json");
   return fs.existsSync(p) ? p : path.join(ROOT, "slides.json");   // 룸 덱 없으면 기본 덱 폴백
 }
+
+// ---- 관리자 + 룸 수명(24h 후 파기: 일반 접근 차단, 데이터는 보존 → 관리자만 열람) ----
+const ROOM_TTL = 24 * 3600 * 1000;
+const ADMIN_FILE = path.join(ROOT, "data", "admin.json");
+let ADMIN;
+try { ADMIN = JSON.parse(fs.readFileSync(ADMIN_FILE, "utf8")); }
+catch (e) {
+  ADMIN = { token: crypto.randomBytes(16).toString("hex") };
+  try { fs.mkdirSync(path.join(ROOT, "data"), { recursive: true }); fs.writeFileSync(ADMIN_FILE, JSON.stringify(ADMIN, null, 1)); } catch (_) {}
+}
+const isAdmin = (req, q) => (q && q.get("k")) === ADMIN.token || req.headers["x-admin-token"] === ADMIN.token;
+function roomMeta(room) { try { return JSON.parse(fs.readFileSync(path.join(ROOMS_DIR, room, "meta.json"), "utf8")); } catch (e) { return null; } }
+function saveMeta(room, meta) { try { fs.writeFileSync(path.join(ROOMS_DIR, room, "meta.json"), JSON.stringify(meta, null, 1)); } catch (e) {} }
+function isExpired(room) {
+  if (!room || room === "main" || !okRoom(room)) return false;
+  const m = roomMeta(room); if (!m || !m.createdAt) return false;   // 메타 없는 레거시 룸은 만료 없음
+  return Date.now() - m.createdAt > ROOM_TTL;
+}
+function listRooms() {
+  let ids = []; try { ids = fs.readdirSync(ROOMS_DIR).filter(okRoom); } catch (e) {}
+  return ids.map((id) => {
+    const m = roomMeta(id) || {};
+    let count = 0; try { count = (JSON.parse(fs.readFileSync(path.join(ROOMS_DIR, id, "slides.json"), "utf8")).slides || []).length; } catch (e) {}
+    let assets = 0; try { assets = fs.readdirSync(path.join(ROOMS_DIR, id, "assets")).length; } catch (e) {}
+    const createdAt = m.createdAt || null;
+    return { id, createdAt, slides: count, assets, expired: isExpired(id), expiresAt: createdAt ? createdAt + ROOM_TTL : null };
+  });
+}
 function readBody(req, cb, cap) {
   let body = ""; req.on("data", (c) => { body += c; if (body.length > (cap || 8e6)) req.destroy(); });
   req.on("end", () => cb(body));
@@ -64,7 +92,12 @@ const server = http.createServer((req, res) => {
   if (url === "/gesture") return serveFile(res, path.join(PUB, "gesture.html"));
   if (url === "/join") return serveFile(res, path.join(PUB, "join.html"));
   if (url === "/room") return serveFile(res, path.join(PUB, "room.html"));
-  if (url === "/slides.json") return serveFile(res, deckPath(q.get("room")));
+  if (url === "/admin") return serveFile(res, path.join(PUB, "admin.html"));
+  if (url === "/slides.json") {
+    const room = q.get("room");
+    if (isExpired(room) && !isAdmin(req, q)) return send(res, 410, JSON.stringify({ error: "expired", room }), MIME[".json"]);
+    return serveFile(res, deckPath(room));
+  }
   if (req.method === "POST" && url === "/api/slides") {          // 덱 저장(룸별)
     readBody(req, (body) => {
       try {
@@ -74,6 +107,7 @@ const server = http.createServer((req, res) => {
         let file = path.join(ROOT, "slides.json");
         if (room && room !== "main") {
           if (!okRoom(room)) throw new Error("bad room id");
+          if (isExpired(room) && !isAdmin(req, q)) throw new Error("room expired");
           fs.mkdirSync(path.join(ROOMS_DIR, room, "assets"), { recursive: true });
           file = path.join(ROOMS_DIR, room, "slides.json");
         }
@@ -84,12 +118,35 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (req.method === "POST" && url === "/api/rooms") {           // 룸 생성 → 짧은 ID 발급 + 기본 덱
+  if (req.method === "POST" && url === "/api/rooms") {           // 룸 생성 → 짧은 ID + 기본 덱 + 24h 수명 메타
     const id = crypto.randomBytes(4).toString("hex").slice(0, 6);
     fs.mkdirSync(path.join(ROOMS_DIR, id, "assets"), { recursive: true });
     const deck = { title: "발표 · " + id, slides: [{ type: "html", mode: 1, bg: "linear-gradient(160deg,#0b1830,#122a52)", html: "<h1>새 발표</h1><p>/room 에서 자료를 업로드하세요 · room:" + id + "</p>" }] };
     fs.writeFileSync(path.join(ROOMS_DIR, id, "slides.json"), JSON.stringify(deck, null, 1));
-    return send(res, 200, JSON.stringify({ ok: true, id }), MIME[".json"]);
+    saveMeta(id, { createdAt: Date.now() });
+    return send(res, 200, JSON.stringify({ ok: true, id, expiresAt: Date.now() + ROOM_TTL }), MIME[".json"]);
+  }
+  // ---- 관리자 API (X-Admin-Token 또는 ?k=) ----
+  if (url.startsWith("/api/admin/")) {
+    if (!isAdmin(req, q)) return send(res, 401, JSON.stringify({ error: "unauthorized" }), MIME[".json"]);
+    if (req.method === "GET" && url === "/api/admin/rooms") return send(res, 200, JSON.stringify({ ok: true, ttlMs: ROOM_TTL, rooms: listRooms() }), MIME[".json"]);
+    if (req.method === "POST" && url === "/api/admin/renew") {   // 24h 연장(파기 해제)
+      return readBody(req, (b) => {
+        try { const { id } = JSON.parse(b); if (!okRoom(id)) throw new Error("bad id");
+          saveMeta(id, Object.assign(roomMeta(id) || {}, { createdAt: Date.now() }));
+          send(res, 200, JSON.stringify({ ok: true, id, expiresAt: Date.now() + ROOM_TTL }), MIME[".json"]);
+        } catch (e) { send(res, 400, JSON.stringify({ error: String(e.message || e) }), MIME[".json"]); }
+      });
+    }
+    if (req.method === "POST" && url === "/api/admin/delete") {  // 영구 삭제
+      return readBody(req, (b) => {
+        try { const { id } = JSON.parse(b); if (!okRoom(id)) throw new Error("bad id");
+          fs.rmSync(path.join(ROOMS_DIR, id), { recursive: true, force: true });
+          send(res, 200, JSON.stringify({ ok: true, id }), MIME[".json"]);
+        } catch (e) { send(res, 400, JSON.stringify({ error: String(e.message || e) }), MIME[".json"]); }
+      });
+    }
+    return send(res, 404, JSON.stringify({ error: "unknown admin api" }), MIME[".json"]);
   }
   if (req.method === "POST" && url === "/api/upload") {          // 자료 업로드(base64 JSON, 룸 필수)
     readBody(req, (body) => {
@@ -97,6 +154,7 @@ const server = http.createServer((req, res) => {
         const data = JSON.parse(body);
         const room = data.room;
         if (!okRoom(room)) throw new Error("bad room id");
+        if (isExpired(room) && !isAdmin(req, q)) throw new Error("room expired");
         if (!Array.isArray(data.files) || !data.files.length) throw new Error("no files");
         const dir = path.join(ROOMS_DIR, room, "assets");
         fs.mkdirSync(dir, { recursive: true });
@@ -117,6 +175,12 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url === "/health") return send(res, 200, JSON.stringify({ ok: true, rooms: Object.keys(rooms) }), MIME[".json"]);
+  // 만료 룸 자산 차단(관리자 제외) — /rooms/<id>/...
+  if (url.startsWith("/rooms/")) {
+    const rid = url.split("/")[2];
+    if (isExpired(rid) && !isAdmin(req, q)) return send(res, 410, "room expired");
+    if (url.split("/")[3] === "meta.json") return send(res, 403, "forbidden");   // 메타는 비공개
+  }
   // static under public/, assets/, rooms/
   let base = (url.startsWith("/assets/") || url.startsWith("/rooms/")) ? ROOT : PUB;
   let file = path.normalize(path.join(base, url));
