@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>페이지 관리</title>
+<style>
+  :root{--blue:#3182F6;--blue7:#1B64DA;--ink:#191F28;--sub:#4E5968;--weak:#8B95A1;--line:#E5E8EB;--bg:#F2F4F6;--red:#E0342B}
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{touch-action:manipulation;font-family:inherit;cursor:pointer}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",sans-serif;background:var(--bg);color:var(--ink);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+
+  header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:8px;padding:11px 14px;
+    padding-top:calc(11px + env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line)}
+  header .ttl{font-size:16px;font-weight:800;white-space:nowrap}
+  header #count{font-size:12px;color:var(--weak);font-weight:800;background:var(--bg);padding:3px 9px;border-radius:20px}
+  header .sp{flex:1}
+  .lnk{font-size:12.5px;font-weight:800;color:var(--blue);text-decoration:none;padding:8px 4px}
+  .hbtn{border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:800;padding:9px 13px;border-radius:10px}
+  .hbtn.save{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .hbtn.save:active{background:var(--blue7)}
+  #status{font-size:12px;font-weight:700;color:var(--weak);padding:8px 16px 2px;min-height:14px}
+
+  #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:12px 14px 60px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(40,70,140,.05)}
+  .thumb{position:relative;width:100%;aspect-ratio:16/9;background:#0b0d12;display:grid;place-items:center;color:#8fb6ff;font-size:34px}
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+  .num{position:absolute;top:8px;left:8px;background:rgba(15,23,42,.72);color:#fff;font-size:12px;font-weight:800;
+    min-width:24px;height:24px;padding:0 7px;border-radius:20px;display:grid;place-items:center}
+  .mode{position:absolute;top:8px;right:8px;border:none;color:#fff;font-size:12px;font-weight:800;padding:6px 11px;border-radius:20px;
+    background:rgba(15,23,42,.72);display:flex;align-items:center;gap:4px}
+  .mode.m2{background:var(--blue)}
+  .body{display:flex;align-items:center;gap:8px;padding:10px 12px}
+  .name{flex:1;min-width:0}
+  .name b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .name small{display:block;font-size:11px;color:var(--weak);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .acts{display:flex;gap:5px;flex:0 0 auto}
+  .acts button{width:38px;height:38px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:15px;font-weight:800;
+    display:grid;place-items:center;color:var(--sub)}
+  .acts button:active{background:var(--bg)}
+  .acts .del{color:var(--red);border-color:#f3c3c0}
+  .empty{grid-column:1/-1;text-align:center;color:var(--weak);padding:40px;font-weight:700}
+</style>
+</head>
+<body>
+  <header>
+    <span class="ttl">📄 페이지</span><span id="count">–</span>
+    <span class="sp"></span>
+    <a class="lnk" href="/present" target="_blank">발표↗</a>
+    <a class="lnk" href="/control" target="_blank">제어↗</a>
+    <button class="hbtn" id="reload">불러오기</button>
+    <button class="hbtn save" id="save">저장</button>
+  </header>
+  <div id="status"></div>
+  <div id="list"></div>
+
+  <script>
+    let title = "발표", items = [];
+    const listEl = document.getElementById("list"), statusEl = document.getElementById("status");
+    function setStatus(t, ok) { statusEl.textContent = t; statusEl.style.color = ok ? "#16a34a" : "var(--weak)"; }
+    function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+    function thumb(s){
+      if(s.type==="image") return '<img loading="lazy" src="'+esc(s.src)+'">';
+      return s.type==="iframe" ? "🌐" : s.type==="html" ? "📝" : "•";
+    }
+    function nameOf(s,i){ return s.name || (s.type==="image"?("슬라이드 "+(i+1)):s.type==="iframe"?"웹페이지":s.type==="html"?"텍스트":"페이지"); }
+    function subOf(s){ return s.type==="iframe"?esc(s.url):s.type==="image"?esc((s.src||"").split("/").pop()):s.type==="html"?"인라인 텍스트":""; }
+
+    function render(){
+      if(!items.length){ listEl.innerHTML='<div class="empty">페이지가 없습니다</div>'; document.getElementById("count").textContent="0장"; return; }
+      listEl.innerHTML = items.map(function(s,i){
+        const m2 = s.mode===2;
+        return '<div class="card">'+
+          '<div class="thumb">'+thumb(s)+
+            '<span class="num">'+(i+1)+'</span>'+
+            '<button class="mode'+(m2?" m2":"")+'" data-mode="'+i+'" title="탭하여 모드 전환">'+(m2?"📱 세로":"🖥 가로")+'</button>'+
+          '</div>'+
+          '<div class="body">'+
+            '<div class="name"><b>'+esc(nameOf(s,i))+'</b><small>'+subOf(s)+'</small></div>'+
+            '<div class="acts">'+
+              '<button data-up="'+i+'" title="위로">▲</button>'+
+              '<button data-down="'+i+'" title="아래로">▼</button>'+
+              '<button class="del" data-del="'+i+'" title="삭제">🗑</button>'+
+            '</div>'+
+          '</div>'+
+        '</div>';
+      }).join("");
+      document.getElementById("count").textContent = items.length + "장";
+    }
+
+    listEl.addEventListener("click", function(e){
+      const t = e.target.closest("button"); if(!t) return;
+      if(t.dataset.up!==undefined){ const i=+t.dataset.up; if(i>0){ [items[i-1],items[i]]=[items[i],items[i-1]]; render(); } }
+      else if(t.dataset.down!==undefined){ const i=+t.dataset.down; if(i<items.length-1){ [items[i+1],items[i]]=[items[i],items[i+1]]; render(); } }
+      else if(t.dataset.del!==undefined){ const i=+t.dataset.del; if(confirm((i+1)+"페이지를 삭제할까요?")){ items.splice(i,1); render(); } }
+      else if(t.dataset.mode!==undefined){ const i=+t.dataset.mode; items[i].mode = items[i].mode===2?1:2; render(); }
+    });
+
+    function load(){
+      setStatus("불러오는 중…");
+      fetch("slides.json?ts="+Date.now()).then(function(r){return r.json();}).then(function(d){
+        title = d.title || "발표"; items = d.slides || []; render(); setStatus("불러옴 · "+items.length+"장", true);
+      }).catch(function(e){ setStatus("불러오기 실패: "+e); });
+    }
+    document.getElementById("reload").onclick = function(){ if(confirm("저장 안 한 변경은 사라집니다. 다시 불러올까요?")) load(); };
+    document.getElementById("save").onclick = function(){
+      setStatus("저장 중…");
+      fetch("/api/slides",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,slides:items})})
+        .then(function(r){return r.json();}).then(function(d){
+          if(d.ok) setStatus("저장 완료 · "+d.count+"장 (발표·제어 자동 갱신)", true);
+          else setStatus("저장 실패: "+(d.error||"?"));
+        }).catch(function(e){ setStatus("저장 실패: "+e); });
+    };
+    load();
+  </script>
+</body>
+</html>

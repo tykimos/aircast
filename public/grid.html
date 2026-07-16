@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>픽셀 그리드</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; color: #9cf;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #c { display: block; }
+  .hud { position: fixed; top: 8px; left: 8px; font-size: 12px; color: #9fc2ff;
+    background: rgba(0,0,0,.45); padding: 5px 9px; border-radius: 7px; letter-spacing: .02em; }
+  .size { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    font-size: clamp(22px, 9vw, 44px); font-weight: 800; color: rgba(130,175,255,.9);
+    text-shadow: 0 2px 14px #000; letter-spacing: -.02em; }
+  .rd { position: fixed; bottom: 8px; left: 8px; right: 8px; font-size: 12px; color: #7fffc0;
+    background: rgba(0,0,0,.45); padding: 5px 9px; border-radius: 7px; }
+  .tl { position: fixed; top: 2px; left: 2px; font-size: 11px; color: #ff8a8a; }
+  .br { position: fixed; bottom: 2px; right: 2px; font-size: 11px; color: #ff8a8a; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="hud" id="hud"></div>
+  <div class="size" id="sz"></div>
+  <div class="tl">0,0 ↖</div>
+  <div class="br" id="br">↘</div>
+  <div class="rd" id="rd">탭·드래그 → 좌표 표시 (발표와 위치가 같은지 확인)</div>
+  <script>
+    var c = document.getElementById("c"), ctx = c.getContext("2d");
+    function draw() {
+      var w = innerWidth, h = innerHeight, dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+      c.style.width = w + "px"; c.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+      // minor grid 10px
+      ctx.strokeStyle = "rgba(80,120,200,.16)"; ctx.lineWidth = 1; ctx.beginPath();
+      for (var x = 0; x <= w; x += 10) { ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, h); }
+      for (var y = 0; y <= h; y += 10) { ctx.moveTo(0, y + .5); ctx.lineTo(w, y + .5); }
+      ctx.stroke();
+      // major grid 50px + 좌표 라벨
+      ctx.strokeStyle = "rgba(120,170,255,.45)"; ctx.fillStyle = "rgba(150,190,255,.85)";
+      ctx.font = "10px monospace"; ctx.beginPath();
+      for (var x = 0; x <= w; x += 50) { ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, h); ctx.fillText(x, x + 2, 11); }
+      for (var y = 0; y <= h; y += 50) { ctx.moveTo(0, y + .5); ctx.lineTo(w, y + .5); ctx.fillText(y, 2, y + 11); }
+      ctx.stroke();
+      // 100px 강조선
+      ctx.strokeStyle = "rgba(49,130,246,.7)"; ctx.beginPath();
+      for (var x = 0; x <= w; x += 100) { ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, h); }
+      for (var y = 0; y <= h; y += 100) { ctx.moveTo(0, y + .5); ctx.lineTo(w, y + .5); }
+      ctx.stroke();
+      // 테두리 + 코너 마커(빨강)
+      ctx.strokeStyle = "#ff3b3b"; ctx.lineWidth = 2; ctx.strokeRect(1, 1, w - 2, h - 2);
+      ctx.fillStyle = "#ff3b3b"; ctx.fillRect(0, 0, 8, 8); ctx.fillRect(w - 8, h - 8, 8, 8);
+      // 대각선(정렬 확인용)
+      ctx.strokeStyle = "rgba(22,196,127,.5)"; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.moveTo(w, 0); ctx.lineTo(0, h); ctx.stroke();
+      document.getElementById("sz").textContent = w + " × " + h;
+      document.getElementById("hud").textContent = "뷰포트 " + w + "×" + h + "  ·  dpr " + (Math.round(dpr * 100) / 100);
+      document.getElementById("br").textContent = w + "," + h + " ↘";
+    }
+    draw();
+    addEventListener("resize", draw);
+    addEventListener("orientationchange", function () { setTimeout(draw, 200); });
+    function rd(e) {
+      document.getElementById("rd").textContent =
+        "좌표  x:" + Math.round(e.clientX) + "  y:" + Math.round(e.clientY) +
+        "   ·  분수 " + (e.clientX / innerWidth).toFixed(3) + ", " + (e.clientY / innerHeight).toFixed(3);
+    }
+    addEventListener("pointerdown", rd);
+    addEventListener("pointermove", function (e) { if (e.buttons || e.pressure) rd(e); });
+  </script>
+  <script src="/embed-agent.js"></script>
+</body>
+</html>

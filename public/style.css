@@ -1,0 +1,115 @@
+*{box-sizing:border-box;margin:0;padding:0}
+.button-medium,button,a,select,[role=button]{touch-action:manipulation}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+:root{--blue:#3182F6;--ink:#191F28;--line:#E5E8EB;--sub:#4E5968;--bg:#0b0d12}
+
+/* 공용 무대 */
+.stage{position:relative;width:100%;height:100%;overflow:hidden;background:var(--bg)}
+.slide{min-width:100%;min-height:100%;display:flex;align-items:center;justify-content:center}
+.embed{width:100%;height:100%;border:0;display:block;background:#fff}
+.slide-iframe{height:100%}
+/* 레이저/터치용: 콘텐츠 선택·드래그·iOS 롱프레스 콜아웃 방지 */
+.stage,.slide,.htmlbox,.img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.img{display:block;pointer-events:none;-webkit-user-drag:none}
+.img.fit-contain{width:100%;height:100%;object-fit:contain}
+.img.fit-width{width:100%;height:auto}          /* 세로 스크롤로 이동/미러링 */
+.img.fit-none{max-width:none;max-height:none}    /* 원본 크기, 양방향 팬 */
+.htmlbox{width:100%;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:calc(6*var(--u,8px))}
+.htmlbox h1{font-size:calc(6*var(--u,8px));font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.htmlbox p{font-size:calc(2.6*var(--u,8px));color:#cdd6e2;margin-top:calc(2*var(--u,8px));max-width:80%}
+.err{color:#fff;padding:20px;font-size:16px}
+
+/* 상태 점 */
+.dot{width:9px;height:9px;border-radius:50%;background:#c33;display:inline-block;flex:0 0 auto}
+.dot.on{background:#16C47F} .dot.off{background:#E5484D}
+
+/* ===== 발표(present) ===== */
+body.present{background:#000}
+body.present .stage{height:100vh}
+.present .hud{position:fixed;right:14px;bottom:12px;display:flex;gap:10px;align-items:center;
+  background:rgba(0,0,0,.4);color:#fff;font-size:13px;font-weight:700;padding:7px 12px;border-radius:20px;z-index:20;opacity:.35;transition:opacity .3s}
+.present .hud:hover{opacity:1}
+
+/* ===== 제어(control) — 폰: 실제 영역(위) + 컨트롤 영역(아래) ===== */
+body.control{display:flex;flex-direction:column;height:100dvh;background:#0b0d12}
+.control #stage{flex:1;min-height:0;background:#0b0d12}            /* 실제 영역 = 미러 대상 */
+.control-area{flex:0 0 auto;display:flex;align-items:stretch;gap:8px;background:#fff;border-top:1px solid var(--line);
+  padding:5px 10px calc(5px + env(safe-area-inset-bottom))}
+.ctl-left{flex:1;min-width:0;display:flex;flex-direction:column}
+.bignext{flex:0 0 96px;border:none;border-radius:14px;background:var(--blue);color:#fff;font-size:19px;font-weight:800;line-height:1.25;
+  box-shadow:0 6px 16px rgba(49,130,246,.3);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.bignext:active{transform:scale(.97);background:#1B64DA}
+.ctl-status{display:flex;align-items:center;justify-content:center;gap:8px;padding:2px 2px 0;font-size:11px;color:#8B95A1;font-weight:700}
+.ctl-status .idx{color:var(--blue);font-size:13px;font-weight:800;letter-spacing:-.02em}
+.pagesel{max-width:62%;font-size:12px;font-weight:800;color:var(--blue);background:#F2F4F6;border:1px solid var(--line);border-radius:8px;padding:4px 6px;-webkit-appearance:menulist}
+.ctl-status .ctl-foot{color:#B0B8C1;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:54%}
+.ctl-row{display:flex;align-items:stretch;gap:5px;padding:4px 0 0}
+.ctl-row .btn{flex:1;min-width:0;padding:11px 3px;border:none;border-radius:11px;font-size:12.5px;font-weight:800;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl-row .nav{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(49,130,246,.22)}
+.ctl-row .nav:active{transform:scale(.96);background:#1B64DA}
+.ctl-row .tog{background:#F2F4F6;color:var(--ink)}
+.ctl-row .tog:active{background:#E9EDF2}
+.ctl-row .tog.on{background:var(--blue);color:#fff}
+/* 음성 전사 필 */
+.vpill{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:70;
+  background:rgba(15,23,42,.85);color:#fff;font-size:13px;font-weight:600;padding:10px 14px;border-radius:14px;
+  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px)}
+.vpill b{color:#7CF2B0;font-weight:800}
+.vpill[hidden]{display:none}
+/* 제스처 카메라 미니 프리뷰 */
+/* 제스처 카메라: 슬라이드(디바이스 프레임) 영역에 정확히 겹치는 반투명 오버레이(터치 통과) — 위치/크기는 JS가 프레임에 동기화 */
+.geswrap{position:fixed;left:0;top:0;z-index:75;pointer-events:none;background:transparent;overflow:hidden}
+.geswrap video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}  /* 소스 전용(표시는 캔버스) */
+.geswrap .gskel{position:absolute;inset:0;width:100%;height:100%}
+.geswrap .gstat{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,.55);color:#9fc2ff;font-size:13px;font-weight:800;padding:6px 14px;border-radius:16px;white-space:nowrap}
+.geswrap[hidden]{display:none}
+/* 줌 슬라이더(오버레이 중 유일하게 터치 가능) */
+.gzoom{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);max-width:96%;flex-wrap:wrap;justify-content:center;
+  display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);padding:8px 14px;border-radius:20px;pointer-events:auto}
+.gzoom input{width:130px;accent-color:#3182F6}
+.gzoom .gnz{width:110px;accent-color:#16C47F}
+.gzoom .gnzv{color:#7CF2B0}
+.gzoom .gcam{border:none;background:rgba(255,255,255,.16);color:#fff;font-size:15px;padding:6px 10px;border-radius:12px;cursor:pointer}
+.gzoom span{font-size:14px}
+.gzoom .gzv{color:#9fc2ff;font-size:12px;font-weight:800;min-width:44px;text-align:right}
+
+/* ===== 발표 미러: 제어 폰의 뷰포트를 그대로 축소 복제 ===== */
+.present .stage{overflow:hidden;display:block}
+.device{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:top left;
+  overflow:auto;-webkit-overflow-scrolling:touch;background:#0b0d12}
+.present .stage.mirror{background:#07080b}
+.present .stage.mirror .device{background:#fff;box-shadow:0 24px 90px rgba(0,0,0,.55);border-radius:2px}
+.device>.slide{min-width:100%;min-height:100%}
+.device{scrollbar-width:none}                          /* 스크롤바 폭 제거 → 발표·모바일 콘텐츠 폭 일치 */
+.device::-webkit-scrollbar{width:0;height:0;display:none}
+
+/* ===== 발표 오버레이: 폰 영역 점선 + 터치/탭/레이저 표시 ===== */
+.overlay{position:absolute;inset:0;pointer-events:none;z-index:30}
+.gridcanvas{position:absolute;pointer-events:none}
+/* 단방향제어: 발표 입력 차단 레이어(투명, 클릭·스크롤·터치 삼킴). 미러는 postMessage라 영향 없음 */
+.block{position:absolute;inset:0;z-index:45;background:transparent}
+/* 레이저 모드(제어): 켜지면 누르는 곳을 레이저로 캡처(투명). 레이저 점은 오버레이(z30)에 그려 이 위로 비쳐 보임.
+   touch-action:none → 드래그가 페이지 스크롤/당겨서새로고침으로 새지 않고 전부 레이저로 감 */
+.laserlayer{position:absolute;inset:0;z-index:46;background:transparent;cursor:crosshair;touch-action:none;overscroll-behavior:none}
+body.control{overscroll-behavior:none}
+.hud #fsbtn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:14px;cursor:pointer;margin-left:2px}
+.hud #fsbtn:hover{background:rgba(255,255,255,.3)}
+/* 슬라이드 뷰(전체화면): 디버그 크롬 숨김 → 깨끗한 발표 화면 */
+.slideview .dev-outline, .slideview .dev-label, .slideview .hud{display:none!important}
+/* 원격 전체화면 1클릭 프롬프트(발표) */
+.fsprompt{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(5,8,14,.55);backdrop-filter:blur(3px)}
+.fsprompt[hidden]{display:none!important}
+.fsprompt button{font-size:26px;font-weight:800;padding:22px 44px;border:none;border-radius:18px;background:var(--blue);color:#fff;
+  cursor:pointer;box-shadow:0 20px 60px rgba(49,130,246,.45)}
+.fsprompt button:hover{background:var(--blue7)}
+.fsprompt small{position:absolute;bottom:12vh;left:0;right:0;text-align:center;color:rgba(255,255,255,.75);font-size:14px;font-weight:600}
+.dev-outline{position:absolute;box-sizing:border-box;border:2px dashed rgba(49,130,246,.85);border-radius:5px}
+.dev-label{position:absolute;background:#3182F6;color:#fff;font-size:12px;font-weight:800;padding:3px 9px;border-radius:5px 0 8px 0;white-space:nowrap}
+.touchdot{position:absolute;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(49,130,246,.24);border:2px solid rgba(49,130,246,.75);box-shadow:0 0 22px rgba(49,130,246,.5)}
+.rip{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:rgba(49,130,246,.45);animation:rip .65s ease-out forwards}
+@keyframes rip{0%{transform:scale(.4);opacity:.85}100%{transform:scale(3.6);opacity:0}}
+.laser{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;
+  background:radial-gradient(circle,#ff5b5b 0%,#ff0000 42%,rgba(255,0,0,0) 72%);
+  box-shadow:0 0 18px 7px rgba(255,0,0,.55);filter:drop-shadow(0 0 4px #f00);z-index:40}

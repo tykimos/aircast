@@ -1,0 +1,30 @@
+{
+ "title": "AirCast 데모",
+ "slides": [
+  {
+   "type": "html",
+   "mode": 1,
+   "bg": "linear-gradient(160deg,#0b1830,#122a52)",
+   "html": "<h1>AirCast</h1><p>노트북은 /present 로 발표 · 폰은 /control 로 제어<br>폰의 터치·스크롤·음성·제스처가 발표 화면에 실시간 반영됩니다</p>"
+  },
+  {
+   "type": "image",
+   "mode": 2,
+   "src": "/assets/sample.svg",
+   "fit": "width"
+  },
+  {
+   "type": "iframe",
+   "mode": 2,
+   "name": "픽셀 그리드",
+   "url": "/grid.html",
+   "mirror": true
+  },
+  {
+   "type": "html",
+   "mode": 1,
+   "bg": "#0b0d12",
+   "html": "<h1>감사합니다</h1><p>◀ ▶ 버튼 · 키보드 화살표 · 터치 · 음성 · 제스처 모두 동기화</p>"
+  }
+ ]
+}

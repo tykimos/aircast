@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2600" viewBox="0 0 1200 2600">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eaf2ff"/><stop offset="1" stop-color="#dfe8f5"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="2600" fill="url(#g)"/>
+  <text x="600" y="120" font-family="sans-serif" font-size="54" font-weight="800" fill="#1B64DA" text-anchor="middle">세로로 긴 이미지 (스크롤 미러링 데모)</text>
+  <g font-family="sans-serif" text-anchor="middle">
+    <rect x="120" y="220" width="960" height="360" rx="24" fill="#3182F6"/>
+    <text x="600" y="430" font-size="200" font-weight="800" fill="#fff">1</text>
+    <rect x="120" y="640" width="960" height="360" rx="24" fill="#845EF7"/>
+    <text x="600" y="850" font-size="200" font-weight="800" fill="#fff">2</text>
+    <rect x="120" y="1060" width="960" height="360" rx="24" fill="#16C47F"/>
+    <text x="600" y="1270" font-size="200" font-weight="800" fill="#fff">3</text>
+    <rect x="120" y="1480" width="960" height="360" rx="24" fill="#FF5A8A"/>
+    <text x="600" y="1690" font-size="200" font-weight="800" fill="#fff">4</text>
+    <rect x="120" y="1900" width="960" height="360" rx="24" fill="#E8731C"/>
+    <text x="600" y="2110" font-size="200" font-weight="800" fill="#fff">5</text>
+    <text x="600" y="2440" font-size="46" font-weight="700" fill="#4E5968">폰에서 위/아래로 스크롤하면 발표 화면도 같이 이동합니다</text>
+  </g>
+</svg>

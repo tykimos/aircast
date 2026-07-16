@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>발표 제어</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body class="control">
+  <!-- 실제 영역 (미러 대상) — 발표 화면엔 이 영역만 표시된다 -->
+  <main id="stage" class="stage"></main>
+  <div class="vpill" id="vpill" hidden></div>
+
+  <!-- 컨트롤 영역: 좌측(상태줄+버튼행) + 우측 2행 병합 '다음' 큰 버튼 -->
+  <div class="control-area">
+    <div class="ctl-left">
+      <div class="ctl-status">
+        <span class="dot off" id="dot"></span>
+        <select id="pagesel" class="pagesel"><option>–</option></select>
+        <span class="ctl-foot" id="footinfo">–</span>
+      </div>
+      <div class="ctl-row">
+        <button class="btn nav" onclick="PS.prev()" title="이전">◀</button>
+        <button class="btn tog" id="fsbtn" onclick="PS.fs()" title="전체화면">⛶</button>
+        <button class="btn tog" id="gridbtn" onclick="PS.grid()" title="그리드">▦</button>
+        <button class="btn tog" id="laserbtn" onclick="PS.laser()" title="레이저">🔴</button>
+        <button class="btn tog" id="micbtn" onclick="PS.voice()" title="음성 제어">🎤</button>
+        <button class="btn tog" id="gesbtn" onclick="PS.gesture()" title="제스처 제어">🖐</button>
+        <button class="btn tog" id="onewaybtn" onclick="PS.oneway()" title="단방향">➡</button>
+      </div>
+    </div>
+    <button class="bignext" onclick="PS.next()" title="다음">다음<br>▶</button>
+  </div>
+
+  <script>window.ROLE = "control";</script>
+  <script src="app.js"></script>
+</body>
+</html>
