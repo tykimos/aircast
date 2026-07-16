@@ -113,3 +113,13 @@ body.control{overscroll-behavior:none}
 .laser{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;
   background:radial-gradient(circle,#ff5b5b 0%,#ff0000 42%,rgba(255,0,0,0) 72%);
   box-shadow:0 0 18px 7px rgba(255,0,0,.55);filter:drop-shadow(0 0 4px #f00);z-index:40}
+
+/* ===== 채팅 오버레이(발표 우하단, 투명·터치통과) ===== */
+.chatlayer{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:7px;align-items:flex-end;
+  pointer-events:none;max-width:min(46vw,460px)}
+.cbub{background:rgba(10,14,22,.55);color:#fff;font-size:15px;line-height:1.4;padding:8px 13px;border-radius:14px 14px 3px 14px;
+  backdrop-filter:blur(4px);word-break:break-word;animation:cin .3s ease-out;transition:opacity .9s}
+.cbub b{color:#8fb6ff;font-weight:800;margin-right:5px}
+.cbub.fade{opacity:0}
+@keyframes cin{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.slideview .chatlayer{display:flex}   /* 슬라이드쇼에서도 채팅 표시 */

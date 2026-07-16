@@ -41,31 +41,84 @@ function serveFile(res, file) {
   });
 }
 
+// ---- 룸별 덱 저장 (rooms/<id>/slides.json + rooms/<id>/assets/) ----
+const ROOMS_DIR = path.join(ROOT, "rooms");
+const okRoom = (r) => /^[a-z0-9][a-z0-9-]{0,31}$/.test(r || "");
+function deckPath(room) {                          // main(기본)은 루트 slides.json, 그 외는 rooms/<id>/
+  if (!room || room === "main" || !okRoom(room)) return path.join(ROOT, "slides.json");
+  const p = path.join(ROOMS_DIR, room, "slides.json");
+  return fs.existsSync(p) ? p : path.join(ROOT, "slides.json");   // 룸 덱 없으면 기본 덱 폴백
+}
+function readBody(req, cb, cap) {
+  let body = ""; req.on("data", (c) => { body += c; if (body.length > (cap || 8e6)) req.destroy(); });
+  req.on("end", () => cb(body));
+}
+
 // ---- HTTP router ----
 const server = http.createServer((req, res) => {
   let url = decodeURIComponent(req.url.split("?")[0]);
+  const q = new URLSearchParams(req.url.split("?")[1] || "");
   if (url === "/" || url === "/present") return serveFile(res, path.join(PUB, "present.html"));
   if (url === "/control") return serveFile(res, path.join(PUB, "control.html"));
   if (url === "/page") return serveFile(res, path.join(PUB, "page.html"));
   if (url === "/gesture") return serveFile(res, path.join(PUB, "gesture.html"));
-  if (url === "/slides.json") return serveFile(res, path.join(ROOT, "slides.json"));
-  if (req.method === "POST" && url === "/api/slides") {          // 페이지 관리: slides.json 저장
-    let body = "";
-    req.on("data", (c) => { body += c; if (body.length > 8e6) req.destroy(); });
-    req.on("end", () => {
+  if (url === "/join") return serveFile(res, path.join(PUB, "join.html"));
+  if (url === "/room") return serveFile(res, path.join(PUB, "room.html"));
+  if (url === "/slides.json") return serveFile(res, deckPath(q.get("room")));
+  if (req.method === "POST" && url === "/api/slides") {          // 덱 저장(룸별)
+    readBody(req, (body) => {
       try {
         const data = JSON.parse(body);
         if (!data || !Array.isArray(data.slides)) throw new Error("invalid slides");
-        fs.writeFileSync(path.join(ROOT, "slides.json"), JSON.stringify(data, null, 1));
-        broadcastAll({ t: "reload" });                           // 접속 중인 발표·제어 즉시 갱신
+        const room = q.get("room");
+        let file = path.join(ROOT, "slides.json");
+        if (room && room !== "main") {
+          if (!okRoom(room)) throw new Error("bad room id");
+          fs.mkdirSync(path.join(ROOMS_DIR, room, "assets"), { recursive: true });
+          file = path.join(ROOMS_DIR, room, "slides.json");
+        }
+        fs.writeFileSync(file, JSON.stringify(data, null, 1));
+        broadcastRoom(room || "main", { t: "reload" });          // 해당 룸만 갱신
         send(res, 200, JSON.stringify({ ok: true, count: data.slides.length }), MIME[".json"]);
       } catch (e) { send(res, 400, JSON.stringify({ error: String(e && e.message || e) }), MIME[".json"]); }
     });
     return;
   }
+  if (req.method === "POST" && url === "/api/rooms") {           // 룸 생성 → 짧은 ID 발급 + 기본 덱
+    const id = crypto.randomBytes(4).toString("hex").slice(0, 6);
+    fs.mkdirSync(path.join(ROOMS_DIR, id, "assets"), { recursive: true });
+    const deck = { title: "발표 · " + id, slides: [{ type: "html", mode: 1, bg: "linear-gradient(160deg,#0b1830,#122a52)", html: "<h1>새 발표</h1><p>/room 에서 자료를 업로드하세요 · room:" + id + "</p>" }] };
+    fs.writeFileSync(path.join(ROOMS_DIR, id, "slides.json"), JSON.stringify(deck, null, 1));
+    return send(res, 200, JSON.stringify({ ok: true, id }), MIME[".json"]);
+  }
+  if (req.method === "POST" && url === "/api/upload") {          // 자료 업로드(base64 JSON, 룸 필수)
+    readBody(req, (body) => {
+      try {
+        const data = JSON.parse(body);
+        const room = data.room;
+        if (!okRoom(room)) throw new Error("bad room id");
+        if (!Array.isArray(data.files) || !data.files.length) throw new Error("no files");
+        const dir = path.join(ROOMS_DIR, room, "assets");
+        fs.mkdirSync(dir, { recursive: true });
+        const saved = [];
+        for (const f of data.files.slice(0, 200)) {
+          const safe = String(f.name || "file").replace(/[^\w.\-가-힣]/g, "_").slice(0, 80);
+          const ext = path.extname(safe).toLowerCase();
+          if (![".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].includes(ext)) continue;   // 이미지 전용(1차)
+          const buf = Buffer.from(String(f.data || ""), "base64");
+          if (!buf.length || buf.length > 15e6) continue;
+          const name = Date.now().toString(36) + "-" + safe;
+          fs.writeFileSync(path.join(dir, name), buf);
+          saved.push("/rooms/" + room + "/assets/" + name);
+        }
+        send(res, 200, JSON.stringify({ ok: true, paths: saved }), MIME[".json"]);
+      } catch (e) { send(res, 400, JSON.stringify({ error: String(e && e.message || e) }), MIME[".json"]); }
+    }, 60e6);
+    return;
+  }
   if (url === "/health") return send(res, 200, JSON.stringify({ ok: true, rooms: Object.keys(rooms) }), MIME[".json"]);
-  // static under public/ and assets/
-  let base = url.startsWith("/assets/") ? ROOT : PUB;
+  // static under public/, assets/, rooms/
+  let base = (url.startsWith("/assets/") || url.startsWith("/rooms/")) ? ROOT : PUB;
   let file = path.normalize(path.join(base, url));
   if (!file.startsWith(ROOT)) return send(res, 403, "forbidden");
   serveFile(res, file);
@@ -78,8 +131,19 @@ const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const rooms = {}; // room -> { clients:Set, state:{...} }
 
 function getRoom(name) {
-  if (!rooms[name]) rooms[name] = { clients: new Set(), state: { slide: 0, scroll: { x: 0, y: 0 }, frame: null, pres: null, ctl: null, grid: false, oneway: false, slideview: false } };
+  if (!rooms[name]) rooms[name] = { clients: new Set(), state: { slide: 0, scroll: { x: 0, y: 0 }, frame: null, pres: null, ctl: null, grid: false, oneway: false, slideview: false, chat: [] } };
   return rooms[name];
+}
+
+function roomCounts(room) {
+  const c = { present: 0, control: 0, participant: 0 };
+  for (const cl of room.clients) if (c[cl.role] !== undefined) c[cl.role]++;
+  return c;
+}
+function broadcastRoom(name, obj) {
+  const r = rooms[name]; if (!r) return;
+  const m = encodeFrame(JSON.stringify(obj));
+  for (const c of r.clients) { try { c.socket.write(m); } catch (e) {} }
 }
 
 function wsAccept(key) {
@@ -152,8 +216,9 @@ server.on("upgrade", (req, socket) => {
 
   function safeSend(obj) { try { socket.write(encodeFrame(JSON.stringify(obj))); } catch (e) {} }
 
-  // 접속 즉시 현재 방 상태 전송 → 새 폰/노트북이 바로 같은 화면
-  safeSend({ t: "state", ...room.state, you: client.id });
+  // 접속 즉시 현재 방 상태 전송 → 새 폰/노트북이 바로 같은 화면(최근 채팅·인원 포함)
+  safeSend({ t: "state", ...room.state, presence: roomCounts(room), you: client.id });
+  broadcastRoom(roomName, { t: "presence", ...roomCounts(room) });
 
   let buf = Buffer.alloc(0);
   socket.on("data", (chunk) => {
@@ -162,12 +227,18 @@ server.on("upgrade", (req, socket) => {
     buf = rest;
     for (const m of messages) {
       let msg; try { msg = JSON.parse(m); } catch (e) { continue; }
+      if (client.role === "participant" && msg.t !== "chat") continue;   // 참가자는 채팅만(read-only 강제)
       msg.from = client.id;
       // 서버가 마지막 상태 갱신 (지각 접속자용)
       if (msg.t === "slide") room.state.slide = msg.i;
       else if (msg.t === "scroll") room.state.scroll = { x: msg.x, y: msg.y, target: msg.target, sel: msg.sel };
       else if (msg.t === "frame") room.state.frame = msg.frame;
-      else if (msg.t === "size") room.state[msg.role === "present" ? "pres" : "ctl"] = { w: msg.w, h: msg.h };
+      else if (msg.t === "size") { if (msg.role === "present" || msg.role === "control") room.state[msg.role === "present" ? "pres" : "ctl"] = { w: msg.w, h: msg.h }; else continue; }  // participant 크기는 기준에 미반영
+      else if (msg.t === "chat") {
+        msg.name = String(msg.name || "익명").slice(0, 24); msg.text = String(msg.text || "").slice(0, 300).trim(); msg.ts = Date.now();
+        if (!msg.text) continue;
+        room.state.chat = (room.state.chat || []).concat([{ name: msg.name, text: msg.text, ts: msg.ts }]).slice(-50);
+      }
       else if (msg.t === "grid") room.state.grid = !!msg.on;
       else if (msg.t === "oneway") room.state.oneway = !!msg.on;
       else if (msg.t === "slideview") room.state.slideview = !!msg.on;
@@ -177,7 +248,7 @@ server.on("upgrade", (req, socket) => {
     }
     if (close) socket.end();
   });
-  const cleanup = () => { room.clients.delete(client); if (room.clients.size === 0) delete rooms[roomName]; };
+  const cleanup = () => { room.clients.delete(client); if (room.clients.size === 0) delete rooms[roomName]; else broadcastRoom(roomName, { t: "presence", ...roomCounts(room) }); };
   socket.on("close", cleanup);
   socket.on("error", cleanup);
 });

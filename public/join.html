@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>참가 · AirCast</title>
+<link rel="stylesheet" href="style.css" />
+<style>
+  body.participant{display:flex;flex-direction:column;height:100dvh;background:#0b0d12}
+  .participant #stage{flex:1;min-height:0}
+  .jbar{flex:0 0 auto;background:#fff;border-top:1px solid var(--line);padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
+  .jstatus{display:flex;align-items:center;justify-content:center;gap:8px;font-size:11px;color:#8B95A1;font-weight:700;padding:2px 0 4px}
+  .jstatus .idx{color:var(--blue);font-size:13px;font-weight:800}
+  .jfeed{max-height:96px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
+  .jmsg{font-size:12.5px;color:var(--ink);line-height:1.35;word-break:break-word}
+  .jmsg b{color:var(--blue);font-weight:800;margin-right:4px}
+  .jrow{display:flex;gap:8px}
+  .jrow input{flex:1;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 13px;font-size:15px;outline:none;min-width:0}
+  .jrow input:focus{border-color:var(--blue)}
+  .jrow button{flex:0 0 auto;width:64px;border:none;border-radius:12px;background:var(--blue);color:#fff;font-size:15px;font-weight:800;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .jrow button:active{background:#1B64DA}
+</style>
+</head>
+<body class="participant">
+  <main id="stage" class="stage"></main>
+  <div class="jbar">
+    <div class="jstatus"><span class="dot off" id="dot"></span><span class="idx" id="idx">– / –</span><span id="peeps"></span><span class="ctl-foot" id="footinfo"></span></div>
+    <div class="jfeed" id="jfeed"></div>
+    <div class="jrow">
+      <input id="jtext" placeholder="메시지 보내기 (발표 화면에 표시됩니다)" maxlength="300" />
+      <button id="jsend">전송</button>
+    </div>
+  </div>
+
+  <script>window.ROLE = "participant";</script>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      const feed = document.getElementById("jfeed"), input = document.getElementById("jtext");
+      let myName = localStorage.getItem("psChatName") || "";
+      function addLine(m) {
+        const d = document.createElement("div"); d.className = "jmsg";
+        const b = document.createElement("b"); b.textContent = m.name || "익명";
+        d.appendChild(b); d.appendChild(document.createTextNode(m.text || ""));
+        feed.appendChild(d);
+        while (feed.children.length > 50) feed.firstChild.remove();
+        feed.scrollTop = feed.scrollHeight;
+      }
+      addEventListener("ps-chat", (e) => addLine(e.detail));
+      addEventListener("ps-chat-history", (e) => { feed.textContent = ""; (e.detail || []).forEach(addLine); });
+      function sendChat() {
+        const text = input.value.trim(); if (!text) return;
+        if (!myName) { myName = (prompt("표시할 이름을 알려주세요", "") || "익명").slice(0, 24); try { localStorage.setItem("psChatName", myName); } catch (_) {} }
+        PS.chat(myName, text); addLine({ name: myName, text });   // 서버는 발신자 제외 브로드캐스트 → 내 메시지는 로컬 표시
+        input.value = "";
+      }
+      document.getElementById("jsend").onclick = sendChat;
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
+    })();
+  </script>
+</body>
+</html>

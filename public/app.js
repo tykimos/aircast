@@ -7,6 +7,7 @@
 (function () {
   const ROLE = window.ROLE || "present";
   const isPresent = ROLE === "present";
+  const isCtl = ROLE === "control";               // participant는 보기+채팅 전용(조작 emit 없음)
   const ROOM = new URLSearchParams(location.search).get("room") || "main";
 
   const stage = document.getElementById("stage");
@@ -44,6 +45,8 @@
   function handle(m) {
     if (m.t === "state") {
       presSize = m.pres || presSize; ctlSize = m.ctl || ctlSize; gridOn = !!m.grid; onewayOn = !!m.oneway; slideviewOn = !!m.slideview;
+      if (m.presence) updatePresence(m.presence);
+      if (Array.isArray(m.chat)) dispatchEvent(new CustomEvent("ps-chat-history", { detail: m.chat }));   // 늦은 접속자: 최근 채팅 로드(join 페이지 피드)
       if (!slides.length) { pending = m; return; }
       relayout(); go(m.slide || 0, true); updateGridBtn(); applyOneway(); updateOnewayBtn(); applySlideview();
       if (m.scroll) setTimeout(() => applyScroll(m.scroll), 90);
@@ -61,13 +64,32 @@
     else if (m.t === "reload") { reloadSlides(); }
     else if (m.t === "nav") { if (isPresent) go(cur + (m.d || 0)); else go(cur + (m.d || 0), true); }   // 제스처/외부 리모컨용 상대 이동(발표가 authority로 slide 재방송)
     else if (m.t === "scrollBy") { applyScrollBy(m.dy || 0); }
+    else if (m.t === "chat") { chatBubble(m); dispatchEvent(new CustomEvent("ps-chat", { detail: m })); }
+    else if (m.t === "presence") { updatePresence(m); }
+  }
+
+  // ---------- 채팅 오버레이(발표 우하단 투명) + presence ----------
+  let chatLayer = null;
+  function chatBubble(m) {
+    if (!isPresent) return;                        // 오버레이는 발표 화면 전용
+    if (!chatLayer) { chatLayer = document.createElement("div"); chatLayer.className = "chatlayer"; document.body.appendChild(chatLayer); }
+    const b = document.createElement("div"); b.className = "cbub";
+    const nm = document.createElement("b"); nm.textContent = m.name || "익명";
+    b.appendChild(nm); b.appendChild(document.createTextNode(" " + (m.text || "")));
+    chatLayer.appendChild(b);
+    while (chatLayer.children.length > 5) chatLayer.firstChild.remove();   // 최근 5개 유지
+    setTimeout(() => { b.classList.add("fade"); setTimeout(() => b.remove(), 900); }, 6500);
+  }
+  function updatePresence(p) {
+    const el = document.getElementById("peeps"); if (!el) return;
+    el.textContent = "👥" + (p.participant || 0) + (isPresent || isCtl ? " · 🎥" + (p.present || 0) + " 📱" + (p.control || 0) : "");
   }
   function applyScrollBy(dy) {
     if (curType() === "iframe") { const f = deviceEl && deviceEl.querySelector("iframe.embed"); if (f && f.contentWindow) f.contentWindow.postMessage({ __ps: 1, t: "applyScrollBy", dy }, "*"); }
     else if (deviceEl) { applying = true; deviceEl.scrollTop += dy * deviceEl.clientHeight; requestAnimationFrame(() => { applying = false; }); }
   }
   function reloadSlides() {
-    fetch("slides.json?ts=" + Date.now()).then((r) => r.json()).then((data) => {
+    fetch("slides.json?room=" + encodeURIComponent(ROOM) + "&ts=" + Date.now()).then((r) => r.json()).then((data) => {
       slides = data.slides || []; buildPageSelect();
       let c = cur < 0 ? 0 : Math.min(cur, slides.length - 1); if (c < 0) c = 0;
       cur = -1; go(c, true);
@@ -81,8 +103,8 @@
     szT = setTimeout(() => {
       const w = Math.round(stage.clientWidth), h = Math.round(stage.clientHeight);
       if (w > 0 && h > 0) {
-        emit({ t: "size", role: ROLE, w, h });
-        if (ROLE === "present") presSize = { w, h }; else ctlSize = { w, h };
+        if (isPresent || isCtl) emit({ t: "size", role: ROLE, w, h });   // 참가자 크기는 기준에 미반영
+        if (isPresent) presSize = { w, h }; else if (isCtl) ctlSize = { w, h };
         const fi = document.getElementById("footinfo"); if (fi) fi.textContent = "실제영역 " + w + "×" + h + " · room:" + ROOM;
         relayout();
       } else setTimeout(reportSize, 200);
@@ -91,14 +113,14 @@
 
   // ---------- 모드/기준 판정 ----------
   function slideMode() { return (slides[cur] || {}).mode === 2 ? 2 : ((slides[cur] || {}).mode === 1 ? 1 : 1); }
-  function amRef() { const m = slideMode(); return (m === 2 && !isPresent) || (m === 1 && isPresent); }
+  function amRef() { const m = slideMode(); return (m === 2 && isCtl) || (m === 1 && isPresent); }   // 기준은 발표/제어만(참가자는 항상 뷰어)
   function refSize() { return slideMode() === 2 ? ctlSize : presSize; }
 
   // ---------- 레이아웃(디바이스 프레임 + 오버레이) ----------
   function ensure() {
     if (!deviceEl) { deviceEl = document.createElement("div"); deviceEl.className = "device"; deviceEl.addEventListener("scroll", onScroll, { passive: true }); stage.appendChild(deviceEl); }
     if (!blockEl && isPresent) { blockEl = document.createElement("div"); blockEl.className = "block"; blockEl.hidden = true; stage.appendChild(blockEl); }
-    if (!laserLayer && !isPresent) {              // 레이저 캡처 레이어(제어): 켜지면 누르는 곳을 레이저로
+    if (!laserLayer && isCtl) {                   // 레이저 캡처 레이어(제어 전용)
       laserLayer = document.createElement("div"); laserLayer.className = "laserlayer"; laserLayer.hidden = true; stage.appendChild(laserLayer);
       const lf = (e) => { const r = deviceEl.getBoundingClientRect(); return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))), y: Math.max(0, Math.min(1, (e.clientY - r.top) / (r.height || 1))) }; };
       laserLayer.addEventListener("pointerdown", (e) => { ldown = true; try { laserLayer.setPointerCapture(e.pointerId); } catch (_) {} const f = lf(e); emit({ t: "laser", x: f.x, y: f.y, on: true }); laser(f.x, f.y, true); });
@@ -255,7 +277,7 @@
   }
   function toggleLaserMode() { setLaserMode(!laserModeOn); }
   // 슬라이드 타입별 자동 전환: iframe(시연)=끔, 이미지/텍스트=켬
-  function autoLaser() { if (!isPresent) setLaserMode(curType() !== "iframe"); }
+  function autoLaser() { if (isCtl) setLaserMode(curType() !== "iframe"); }
 
   // ---------- 렌더 ----------
   function curType() { return (slides[cur] || {}).type || "image"; }
@@ -292,7 +314,7 @@
   // ---------- 스크롤 미러 ----------
   let rafS = false;
   function onScroll() {
-    if (applying || isPresent) return;
+    if (applying || !isCtl) return;               // 제어만 스크롤 송신(참가자는 read-only)
     if (rafS) return; rafS = true;
     requestAnimationFrame(() => { rafS = false; const sc = deviceEl; const mx = sc.scrollWidth - sc.clientWidth || 1, my = sc.scrollHeight - sc.clientHeight || 1; emit({ t: "scroll", target: "container", x: sc.scrollLeft / mx, y: sc.scrollTop / my }); });
   }
@@ -304,7 +326,7 @@
 
   // iframe(embed-agent) → 제어기면 중계
   window.addEventListener("message", (e) => {
-    const d = e.data; if (!d || d.__ps !== 1 || isPresent) return;
+    const d = e.data; if (!d || d.__ps !== 1 || !isCtl) return;
     if (d.t === "agentScroll") emit({ t: "scroll", target: "iframe", x: d.fx, y: d.fy, sel: d.sel || null });
     else if (d.t === "agentTap") emit({ t: "tap", kind: "iframe", x: d.fx, y: d.fy });
     else if (d.t === "agentTouch") emit({ t: "touch", x: d.fx, y: d.fy, down: d.down });
@@ -315,7 +337,7 @@
   function pf(ev) { const r = deviceEl.getBoundingClientRect(); return { x: (ev.clientX - r.left) / (r.width || 1), y: (ev.clientY - r.top) / (r.height || 1) }; }
   function laserEnd() { if (lp) emit({ t: "touch", down: false }); lp = null; }
   function bindPointer() {
-    if (isPresent) return;
+    if (!isCtl) return;
     stage.addEventListener("pointerdown", (ev) => {
       if (curType() === "iframe") return;
       const f = pf(ev); lp = { x0: ev.clientX, y0: ev.clientY, moved: false };
@@ -575,8 +597,9 @@
   }
   function syncPageSelect() { const sel = document.getElementById("pagesel"); if (sel && sel.value !== String(cur)) sel.value = String(cur); }
 
-  window.PS = { prev: () => go(cur - 1), next: () => go(cur + 1), grid: () => toggleGrid(), fs: () => toggleFS(), oneway: () => toggleOneway(), laser: () => toggleLaserMode(), voice: () => toggleVoice(), gesture: () => toggleGesture(), _vc: (t) => voiceCmd(t) };
+  window.PS = { prev: () => go(cur - 1), next: () => go(cur + 1), grid: () => toggleGrid(), fs: () => toggleFS(), oneway: () => toggleOneway(), laser: () => toggleLaserMode(), voice: () => toggleVoice(), gesture: () => toggleGesture(), chat: (name, text) => emit({ t: "chat", name, text }), _vc: (t) => voiceCmd(t) };
   document.addEventListener("keydown", (e) => {
+    if (!isPresent && !isCtl) return;             // 참가자는 키보드 조작 없음(read-only)
     if (isPresent && onewayOn && (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "PageUp" || e.key === "PageDown" || e.key === " ")) return;  // 단방향: 발표에서 페이지넘김 차단
     if (e.key === "ArrowLeft" || e.key === "PageUp") go(cur - 1);
     else if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); go(cur + 1); }
@@ -589,9 +612,9 @@
   // ---------- 시작 ----------
   stage.addEventListener("scroll", onScroll, { passive: true });
   bindPointer();
-  fetch("slides.json").then(r => r.json()).then(data => {
+  fetch("slides.json?room=" + encodeURIComponent(ROOM)).then(r => r.json()).then(data => {
     slides = data.slides || [];
-    document.title = (data.title || "Present-Sync") + (isPresent ? "" : " · 제어");
+    document.title = (data.title || "AirCast") + (isPresent ? "" : isCtl ? " · 제어" : " · 참가");
     buildPageSelect();
     reportSize(); go(0, true);
     if (pending) { handle(pending); pending = null; }
