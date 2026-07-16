@@ -7,6 +7,7 @@
 <style>
   :root{--blue:#3182F6;--ink:#191F28;--line:#E5E8EB;--bg:#0b0d12;--green:#16C47F}
   *{box-sizing:border-box;margin:0;padding:0}
+  button{touch-action:manipulation}
   body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;background:var(--bg);color:#fff;
     height:100dvh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;overflow:hidden}
   header{display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));background:#12141a}
@@ -14,11 +15,14 @@
   .dot{width:9px;height:9px;border-radius:50%;background:#E5484D}
   .dot.on{background:var(--green)}
   header small{color:#8B95A1;font-weight:700;font-size:11px;margin-left:auto}
+  .hbtn{border:none;background:#1f2732;color:#fff;font-size:12px;font-weight:800;padding:8px 11px;border-radius:10px;cursor:pointer}
+  .hbtn.on{background:var(--blue)}
   .cam{position:relative;flex:1;min-height:0;display:grid;place-items:center;background:#000}
-  video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}   /* 거울 */
+  video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}   /* 전면=거울 */
+  video.nomirror{transform:none}                                          /* 후면=정방향 */
   canvas#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
   .stat{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.55);padding:7px 12px;border-radius:10px;
-    font-size:13px;font-weight:800;color:#9fc2ff}
+    font-size:13px;font-weight:800;color:#9fc2ff;max-width:76%}
   .act{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--blue);color:#fff;
     padding:8px 16px;border-radius:20px;font-size:15px;font-weight:800;opacity:0;transition:opacity .25s}
   .act.show{opacity:1}
@@ -31,18 +35,24 @@
 </style>
 </head>
 <body>
-  <header><span class="dot" id="dot"></span><b>🖐 제스처 제어</b><small id="room">–</small></header>
-  <div class="cam">
+  <header>
+    <span class="dot" id="dot"></span><b>🖐 제스처</b>
+    <button class="hbtn" id="face">🤳 전면</button>
+    <button class="hbtn" id="calib">🎯 캘리브</button>
+    <small id="room">–</small>
+  </header>
+  <div class="cam" id="cam">
     <video id="v" autoplay playsinline muted></video>
     <canvas id="ov"></canvas>
     <div class="stat" id="stat">대기</div>
     <div class="act" id="act"></div>
     <div class="start" id="start">
       <button id="go">📷 카메라 시작</button>
-      <small>👋 손바닥 좌/우 스와이프 = 이전·다음 · ☝️ 검지 = 레이저<br>🤏 핀치 = 클릭 · ✊ 주먹 상하 = 스크롤 · ✌️ = 그리드</small>
+      <small>👋 스와이프=페이지 · ☝️ 검지=레이저 · 🤏 핀치=클릭 · ✊ 상하=스크롤 · ✌️=그리드<br>
+      <b>후면캠 모드</b>: 📷을 스크린으로 향하게 두고 🎯 캘리브로 스크린 네 귀퉁이를 탭 →<br>스크린 위 손 위치가 그대로 슬라이드 좌표(레이저/클릭)로 매핑됩니다</small>
     </div>
   </div>
-  <footer><b>👋스와이프</b> 페이지 · <b>☝️포인팅</b> 레이저 · <b>🤏핀치</b> 클릭 · <b>✊상하</b> 스크롤 · <b>✌️</b> 그리드</footer>
+  <footer><b>👋스와이프</b> 페이지 · <b>☝️포인팅</b> 레이저 · <b>🤏핀치</b> 클릭 · <b>✊상하</b> 스크롤 · <b>🎯</b> 후면캠 스크린 캘리브레이션</footer>
 
 <script type="module">
   import { GestureRecognizer, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
@@ -51,56 +61,130 @@
   document.getElementById("room").textContent = "room:" + ROOM;
 
   // ---- WS ----
-  let ws=null, wsReady=false;
+  let ws=null, wsReady=false, gridOn=false;
+  function onMsg(e){ try{const m=JSON.parse(e.data); if(m.t==="state")gridOn=!!m.grid; else if(m.t==="grid")gridOn=!!m.on;}catch(_){}}
   function connect(){
     ws=new WebSocket((location.protocol==="https:"?"wss":"ws")+"://"+location.host+"/?room="+encodeURIComponent(ROOM)+"&role=control");
     ws.onopen=()=>{wsReady=true;document.getElementById("dot").className="dot on";};
     ws.onclose=()=>{wsReady=false;document.getElementById("dot").className="dot";setTimeout(connect,1000);};
+    ws.onmessage=onMsg;
   }
   connect();
   const emit=(o)=>{ if(wsReady) try{ws.send(JSON.stringify(o));}catch(e){} };
 
-  // ---- UI helpers ----
+  // ---- UI ----
   const stat=document.getElementById("stat"), act=document.getElementById("act");
+  const video=document.getElementById("v"), ov=document.getElementById("ov"), ctx=ov.getContext("2d");
   let actT=null;
   function flash(t){ act.textContent="⚡ "+t; act.classList.add("show"); clearTimeout(actT); actT=setTimeout(()=>act.classList.remove("show"),900); }
 
-  // ---- 제스처 상태 머신 ----
-  let cool=0;                                   // 디스크리트 액션 쿨다운
-  const now=()=>performance.now();
-  // 스와이프: Open_Palm 동안 손목(0) x 궤적
-  let palmTrail=[];
-  // 핀치: 히스테리시스
-  let pinched=false;
-  // 주먹 스크롤
-  let fistY=null;
-  // 레이저
-  let lasering=false;
+  // ---- 카메라(전면/후면) ----
+  let facing = localStorage.getItem("psGesFace") || "user";
+  let stream = null;
+  const isMirror = () => facing === "user";
+  const mx = (x) => (isMirror() ? 1 - x : x);
+  function updateFaceBtn(){ const b=document.getElementById("face"); b.textContent = facing==="user" ? "🤳 전면" : "📷 후면"; b.classList.toggle("on", facing!=="user"); video.classList.toggle("nomirror", !isMirror()); }
+  async function openCam(){
+    try{ stream && stream.getTracks().forEach(t=>t.stop()); }catch(e){}
+    const port=matchMedia("(orientation:portrait)").matches;
+    stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode: facing==="user"?"user":{ideal:"environment"}, width:port?480:640, height:port?640:480 }, audio:false });
+    video.srcObject=stream; await video.play(); updateFaceBtn(); loadCalib();
+  }
+  document.getElementById("face").onclick=async()=>{
+    facing = facing==="user" ? "environment" : "user";
+    try{ localStorage.setItem("psGesFace",facing); }catch(e){}
+    if(stream) await openCam().catch(()=>{ stat.textContent="카메라 전환 실패"; });
+  };
+  addEventListener("orientationchange",()=>setTimeout(()=>{ if(stream) openCam().catch(()=>{}); },400));
 
+  /* ---- 호모그래피 (4점 → 단위사각형, 3×3 perspective / DLT 8×8 직접 풀이) ----
+     스크린(프로젝터)이 카메라에 기울어져 잡혀도, 네 귀퉁이만 지정하면
+     카메라 좌표 → 슬라이드 좌표(0~1)로 정확히 사상된다. */
+  function solveH(src, dst){                       // src,dst: [{x,y}×4]
+    const A=[], b=[];
+    for(let i=0;i<4;i++){
+      const {x,y}=src[i], {x:u,y:v}=dst[i];
+      A.push([x,y,1,0,0,0,-u*x,-u*y]); b.push(u);
+      A.push([0,0,0,x,y,1,-v*x,-v*y]); b.push(v);
+    }
+    // 가우스 소거(부분 피벗)
+    for(let c=0;c<8;c++){
+      let piv=c; for(let r=c+1;r<8;r++) if(Math.abs(A[r][c])>Math.abs(A[piv][c])) piv=r;
+      if(Math.abs(A[piv][c])<1e-12) return null;   // 특이(모서리 중복/일직선)
+      [A[c],A[piv]]=[A[piv],A[c]]; [b[c],b[piv]]=[b[piv],b[c]];
+      for(let r=0;r<8;r++){ if(r===c) continue; const f=A[r][c]/A[c][c];
+        for(let k=c;k<8;k++) A[r][k]-=f*A[c][k]; b[r]-=f*b[c]; }
+    }
+    const h=b.map((v,i)=>v/A[i][i]); h.push(1);
+    return h;                                      // [h0..h8]
+  }
+  function applyH(h,p){
+    const w=h[6]*p.x+h[7]*p.y+h[8];
+    return { x:(h[0]*p.x+h[1]*p.y+h[2])/w, y:(h[3]*p.x+h[4]*p.y+h[5])/w };
+  }
+  window.__H = { solve: solveH, apply: applyH };   // QA용 노출
+
+  // ---- 캘리브레이션 (스크린 네 귀퉁이 탭: 좌상→우상→우하→좌하) ----
+  let H=null, calibPts=[], calibOn=false;
+  const CALIB_KEY = () => "psCalib_"+ROOM+"_"+facing;
+  const DST=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+  function loadCalib(){ try{ const s=localStorage.getItem(CALIB_KEY()); if(s){ calibPts=JSON.parse(s); H=solveH(calibPts,DST); } else { calibPts=[]; H=null; } }catch(e){ H=null; } updateCalibBtn(); }
+  function updateCalibBtn(){ const b=document.getElementById("calib"); b.classList.toggle("on", !!H||calibOn); b.textContent = calibOn ? ("🎯 "+calibPts.length+"/4") : (H ? "🎯 켜짐" : "🎯 캘리브"); }
+  document.getElementById("calib").onclick=()=>{
+    if(calibOn){ calibOn=false; calibPts=[]; H=null; try{localStorage.removeItem(CALIB_KEY());}catch(e){} updateCalibBtn(); stat.textContent="캘리브 해제"; return; }
+    if(H){ H=null; calibPts=[]; try{localStorage.removeItem(CALIB_KEY());}catch(e){} updateCalibBtn(); stat.textContent="캘리브 해제(다시 누르면 시작)"; return; }
+    calibOn=true; calibPts=[]; updateCalibBtn();
+    stat.textContent="🎯 스크린 좌상단 귀퉁이를 탭하세요 (1/4)";
+  };
+  // 탭 → 카메라 원시좌표로 변환(contain 표시 매핑의 역 + 거울 보정)
+  const NAMES=["좌상","우상","우하","좌하"];
+  document.getElementById("cam").addEventListener("pointerdown",(e)=>{
+    if(!calibOn || !video.videoWidth) return;
+    const r=ov.getBoundingClientRect();
+    const vw=video.videoWidth, vh=video.videoHeight, cw=r.width, ch=r.height;
+    const s=Math.min(cw/vw,ch/vh), dx=(cw-vw*s)/2, dy=(ch-vh*s)/2;
+    let fx=((e.clientX-r.left)-dx)/(vw*s), fy=((e.clientY-r.top)-dy)/(vh*s);
+    if(fx<0||fx>1||fy<0||fy>1) return;             // 레터박스 밖 무시
+    if(isMirror()) fx=1-fx;                        // 원시 카메라 좌표로
+    calibPts.push({x:fx,y:fy}); updateCalibBtn();
+    if(calibPts.length<4){ stat.textContent="🎯 스크린 "+NAMES[calibPts.length]+" 귀퉁이를 탭하세요 ("+(calibPts.length+1)+"/4)"; }
+    else{
+      H=solveH(calibPts,DST); calibOn=false; updateCalibBtn();
+      if(H){ try{localStorage.setItem(CALIB_KEY(),JSON.stringify(calibPts));}catch(e){} flash("캘리브 완료"); stat.textContent="🎯 스크린 매핑 활성 — 스크린 위 손이 슬라이드 좌표로"; }
+      else { calibPts=[]; stat.textContent="캘리브 실패(모서리를 다시, 일직선 금지)"; }
+    }
+  });
+
+  // 손 포인트 → 슬라이드 좌표 (캘리브 시 호모그래피, 아니면 카메라 프레임 그대로)
+  function mapPoint(p){
+    if(H){ const q=applyH(H,p);
+      return { x:Math.max(0,Math.min(1,q.x)), y:Math.max(0,Math.min(1,q.y)), in:(q.x>-0.08&&q.x<1.08&&q.y>-0.08&&q.y<1.08) }; }
+    return { x:mx(p.x), y:p.y, in:true };
+  }
+
+  // ---- 제스처 상태 머신 ----
+  let cool=0, palmTrail=[], pinched=false, fistY=null, lasering=false;
+  const now=()=>performance.now();
   function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
-  const mx=(x)=>1-x;                            // 거울 반전
 
   function step(g, lm){
     const t=now();
-    // ── 포인팅 → 레이저 ──
     if(g==="Pointing_Up" && lm){
-      const tip=lm[8];
-      emit({t:"laser", x:mx(tip.x), y:tip.y, on:true}); lasering=true;
-      stat.textContent="☝️ 레이저"; return;
-    } else if(lasering){ emit({t:"laser", on:false}); lasering=false; }
+      const f=mapPoint(lm[8]);
+      if(f.in){ emit({t:"laser", x:f.x, y:f.y, on:true}); lasering=true; stat.textContent=H?"☝️ 레이저(스크린 매핑)":"☝️ 레이저"; return; }
+    }
+    if(lasering){ emit({t:"laser", on:false}); lasering=false; }
 
-    // ── 핀치 → 클릭 ──
     if(lm){
       const d=dist(lm[4],lm[8]);
       if(!pinched && d<0.055 && t>cool){
         pinched=true; cool=t+900;
-        const cx=mx((lm[4].x+lm[8].x)/2), cy=(lm[4].y+lm[8].y)/2;
-        emit({t:"tap", kind:"iframe", x:cx, y:cy}); flash("클릭"); stat.textContent="🤏 클릭"; return;
+        const c=mapPoint({x:(lm[4].x+lm[8].x)/2, y:(lm[4].y+lm[8].y)/2});
+        if(c.in){ emit({t:"tap", kind:"iframe", x:c.x, y:c.y}); flash("클릭"); stat.textContent="🤏 클릭"; return; }
       }
       if(pinched && d>0.09) pinched=false;
     }
 
-    // ── 주먹 상하 → 스크롤 ──
     if(g==="Closed_Fist" && lm){
       const y=lm[0].y;
       if(fistY===null) fistY=y;
@@ -109,7 +193,6 @@
       stat.textContent="✊ 스크롤"; palmTrail=[]; return;
     } else fistY=null;
 
-    // ── 손바닥 스와이프 → 이전/다음 ──
     if(g==="Open_Palm" && lm){
       const x=mx(lm[0].x);
       palmTrail.push({x,t});
@@ -122,37 +205,30 @@
       stat.textContent="👋 스와이프 대기"; return;
     } else palmTrail=[];
 
-    // ── 브이 → 그리드 ──
     if(g==="Victory" && t>cool){ cool=t+1200; gridOn=!gridOn; emit({t:"grid", on:gridOn}); flash("그리드 "+(gridOn?"ON":"OFF")); return; }
 
-    stat.textContent=g && g!=="None" ? g : "🖐 손 대기";
+    if(!calibOn) stat.textContent=g && g!=="None" ? g : "🖐 손 대기";
   }
-  let gridOn=false;
-  // 방 상태 수신(그리드 초기값)
-  if(ws) ws.addEventListener?.("message",()=>{});
-  function onMsg(e){ try{const m=JSON.parse(e.data); if(m.t==="state")gridOn=!!m.grid; else if(m.t==="grid")gridOn=!!m.on;}catch(_){}}
-  const _oldConnect=connect; // patch: attach onmessage each (re)connect
-  setInterval(()=>{ if(ws && !ws.__pm){ ws.__pm=true; ws.addEventListener("message", onMsg); } }, 500);
 
   // ---- 카메라 + 인식 루프 ----
-  const video=document.getElementById("v"), ov=document.getElementById("ov"), ctx=ov.getContext("2d");
   document.getElementById("go").onclick=async()=>{
     document.getElementById("go").textContent="모델 로딩 중…";
     try{
       const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
       const gr=await GestureRecognizer.createFromOptions(fs,{
         baseOptions:{ modelAssetPath: MODEL, delegate:"GPU" }, runningMode:"VIDEO", numHands:1 });
-      const port=matchMedia("(orientation:portrait)").matches;
-      const stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:"user", width:port?480:640, height:port?640:480 }, audio:false });
-      video.srcObject=stream; await video.play();
-      addEventListener("orientationchange",()=>setTimeout(()=>{ const p2=matchMedia("(orientation:portrait)").matches;
-        try{stream.getVideoTracks()[0].applyConstraints({width:p2?480:640,height:p2?640:480});}catch(e){} },350));
+      await openCam();
       document.getElementById("start").style.display="none";
       let lastVT=-1;
       // iOS 회전 메타데이터 문제 회피: drawImage로 회전 적용된 중간 캔버스에서 추론
       const srcC=document.createElement("canvas"), srcX=srcC.getContext("2d");
       function grabFrame(){ const vw=video.videoWidth,vh=video.videoHeight;
         if(srcC.width!==vw||srcC.height!==vh){srcC.width=vw;srcC.height=vh;} srcX.drawImage(video,0,0,vw,vh); return srcC; }
+      const toDisp=(p)=>{                          // 원시 카메라좌표 → 오버레이 표시좌표
+        const vw=video.videoWidth, vh=video.videoHeight, cw=ov.width, ch=ov.height;
+        const s=Math.min(cw/vw,ch/vh), dx=(cw-vw*s)/2, dy=(ch-vh*s)/2;
+        return [dx+(isMirror()?1-p.x:p.x)*vw*s, dy+p.y*vh*s];
+      };
       const loop=()=>{
         if(video.videoWidth){
           if(ov.width!==ov.clientWidth){ ov.width=ov.clientWidth; ov.height=ov.clientHeight; }
@@ -162,11 +238,19 @@
             const g=r.gestures?.[0]?.[0]?.categoryName || null;
             const lm=r.landmarks?.[0] || null;
             ctx.clearRect(0,0,ov.width,ov.height);
-            if(lm){ // 손 스켈레톤 (object-fit:contain 매핑 + 거울)
+            // 캘리브 사각형/점 표시
+            if(calibPts.length){
+              const Q=calibPts.map(toDisp);
+              ctx.strokeStyle="rgba(255,200,60,.9)"; ctx.lineWidth=2; ctx.beginPath();
+              Q.forEach((q,i)=>{ i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); });
+              if(calibPts.length===4) ctx.closePath();
+              ctx.stroke();
+              ctx.fillStyle="#FFC83C"; ctx.font="800 13px system-ui";
+              Q.forEach((q,i)=>{ ctx.beginPath(); ctx.arc(q[0],q[1],6,0,7); ctx.fill(); ctx.fillText(String(i+1), q[0]+8, q[1]-6); });
+            }
+            if(lm){ // 손 스켈레톤
               const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-              const vw=video.videoWidth, vh=video.videoHeight, cw=ov.width, ch=ov.height;
-              const s=Math.min(cw/vw, ch/vh), dx=(cw-vw*s)/2, dy=(ch-vh*s)/2;
-              const P=lm.map(p=>[dx+(1-p.x)*vw*s, dy+p.y*vh*s]);
+              const P=lm.map(toDisp);
               ctx.strokeStyle="rgba(124,242,176,.9)"; ctx.lineWidth=3; ctx.beginPath();
               CONN.forEach(c=>{ctx.moveTo(P[c[0]][0],P[c[0]][1]);ctx.lineTo(P[c[1]][0],P[c[1]][1]);});
               ctx.stroke();
