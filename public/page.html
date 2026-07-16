@@ -45,7 +45,7 @@
 </head>
 <body>
   <header>
-    <span class="ttl">📄 페이지</span><span id="count">–</span>
+    <span class="ttl">페이지</span><span id="count">–</span>
     <span class="sp"></span>
     <a class="lnk" href="/present" target="_blank">발표↗</a>
     <a class="lnk" href="/control" target="_blank">제어↗</a>
@@ -65,7 +65,7 @@
     function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
     function thumb(s){
       if(s.type==="image") return '<img loading="lazy" src="'+esc(s.src)+'">';
-      return s.type==="iframe" ? "🌐" : s.type==="html" ? "📝" : "•";
+      return s.type==="iframe" ? "WEB" : s.type==="html" ? "TXT" : "•";
     }
     function nameOf(s,i){ return s.name || (s.type==="image"?("슬라이드 "+(i+1)):s.type==="iframe"?"웹페이지":s.type==="html"?"텍스트":"페이지"); }
     function subOf(s){ return s.type==="iframe"?esc(s.url):s.type==="image"?esc((s.src||"").split("/").pop()):s.type==="html"?"인라인 텍스트":""; }
@@ -77,14 +77,14 @@
         return '<div class="card">'+
           '<div class="thumb">'+thumb(s)+
             '<span class="num">'+(i+1)+'</span>'+
-            '<button class="mode'+(m2?" m2":"")+'" data-mode="'+i+'" title="탭하여 모드 전환">'+(m2?"📱 세로":"🖥 가로")+'</button>'+
+            '<button class="mode'+(m2?" m2":"")+'" data-mode="'+i+'" title="탭하여 모드 전환">'+(m2?"세로":"가로")+'</button>'+
           '</div>'+
           '<div class="body">'+
             '<div class="name"><b>'+esc(nameOf(s,i))+'</b><small>'+subOf(s)+'</small></div>'+
             '<div class="acts">'+
               '<button data-up="'+i+'" title="위로">▲</button>'+
               '<button data-down="'+i+'" title="아래로">▼</button>'+
-              '<button class="del" data-del="'+i+'" title="삭제">🗑</button>'+
+              '<button class="del" data-del="'+i+'" title="삭제">삭제</button>'+
             '</div>'+
           '</div>'+
         '</div>';

@@ -43,7 +43,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>📡 AirCast 룸 <small>만들고 · 올리고 · QR로 공유</small></h1>
+  <h1>AirCast 룸 <small>만들고 · 올리고 · QR로 공유</small></h1>
 
   <div class="card" id="createCard">
     <h2>1. 룸 만들기</h2>
@@ -58,7 +58,7 @@
   <div class="card" id="upCard" hidden>
     <h2>2. 발표 자료 올리기 <small id="roomTag" style="color:var(--weak)"></small></h2>
     <label class="drop" id="drop">
-      🖼 슬라이드 이미지를 선택하세요 (여러 장, 순서=파일명순)
+      슬라이드 이미지를 선택하세요 (여러 장, 순서=파일명순)
       <input type="file" id="files" accept="image/*" multiple hidden />
     </label>
     <div class="thumbs" id="thumbs"></div>
@@ -68,7 +68,7 @@
 
   <div class="card" id="shareCard" hidden>
     <h2>3. 공유 — 링크/QR만 보내면 끝</h2>
-    <div style="font-size:12px;color:var(--weak);font-weight:700;margin:2px 0 6px">⏳ 룸은 생성 후 24시간 유지되고 이후 파기됩니다(관리자만 열람 가능)</div>
+    <div style="font-size:12px;color:var(--weak);font-weight:700;margin:2px 0 6px">룸은 생성 후 24시간 유지되고 이후 파기됩니다(관리자만 열람 가능)</div>
     <div>룸 ID: <span class="roomid" id="rid"></span></div>
     <div class="links" id="links"></div>
     <div class="qrs" id="qrs"></div>
@@ -84,9 +84,9 @@
   function shareLinks() {
     const base = location.origin;
     return [
-      ["🎥 발표", base + "/present?room=" + room],
-      ["📱 제어", base + "/control?room=" + room],
-      ["👥 참가", base + "/join?room=" + room],
+      ["발표", base + "/present?room=" + room],
+      ["제어", base + "/control?room=" + room],
+      ["참가", base + "/join?room=" + room],
     ];
   }
   function renderShare() {
@@ -99,7 +99,7 @@
       lk.innerHTML = '<span class="role">' + label + '</span><span class="url"></span>';
       lk.querySelector(".url").textContent = url;
       const cp = document.createElement("button"); cp.textContent = "복사";
-      cp.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(url); cp.textContent = "복사됨✓"; setTimeout(() => cp.textContent = "복사", 1200); };
+      cp.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(url); cp.textContent = "복사됨"; setTimeout(() => cp.textContent = "복사", 1200); };
       lk.appendChild(cp); links.appendChild(lk);
       // QR (클라이언트 생성)
       const q = document.createElement("div"); q.className = "qr";

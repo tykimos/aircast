@@ -84,7 +84,7 @@
   }
   function updatePresence(p) {
     const el = document.getElementById("peeps"); if (!el) return;
-    el.textContent = "👥" + (p.participant || 0) + (isPresent || isCtl ? " · 🎥" + (p.present || 0) + " 📱" + (p.control || 0) : "");
+    el.textContent = "참가 " + (p.participant || 0) + (isPresent || isCtl ? " · 발표 " + (p.present || 0) + " · 제어 " + (p.control || 0) : "");
   }
   function applyScrollBy(dy) {
     if (curType() === "iframe") { const f = deviceEl && deviceEl.querySelector("iframe.embed"); if (f && f.contentWindow) f.contentWindow.postMessage({ __ps: 1, t: "applyScrollBy", dy }, "*"); }
@@ -153,7 +153,7 @@
       deviceEl.style.setProperty("--u", (Math.min(cw, ch) / 100) + "px");
       const oi = overlay.querySelector(".dev-outline"), li = overlay.querySelector(".dev-label");
       oi.style.left = fL + "px"; oi.style.top = fT + "px"; oi.style.width = fW + "px"; oi.style.height = fH + "px";
-      li.style.left = fL + "px"; li.style.top = fT + "px"; li.textContent = "🖼 " + cw + " × " + ch;
+      li.style.left = fL + "px"; li.style.top = fT + "px"; li.textContent = cw + " × " + ch;
       applyGrid(); return;
     }
     let ref = amRef() ? null : refSize();
@@ -178,7 +178,7 @@
     const o = overlay.querySelector(".dev-outline"), lb = overlay.querySelector(".dev-label");
     o.style.left = fL + "px"; o.style.top = fT + "px"; o.style.width = fW + "px"; o.style.height = fH + "px";
     lb.style.left = fL + "px"; lb.style.top = fT + "px";
-    lb.textContent = "📱 " + Math.round(canvas.w) + " × " + Math.round(canvas.h) + " · M" + slideMode();
+    lb.textContent = Math.round(canvas.w) + " × " + Math.round(canvas.h) + " · M" + slideMode();
     applyGrid();
   }
   function mapX(fx) { return fL + fx * fW; }
@@ -226,7 +226,7 @@
     if (on) {
       if (!fsPromptEl) {
         fsPromptEl = document.createElement("div"); fsPromptEl.className = "fsprompt";
-        fsPromptEl.innerHTML = '<button>▶ 전체화면 시작</button><small>화면 아무 곳이나 클릭(또는 아무 키)하면 전체화면이 됩니다 — 브라우저 보안상 이 기기의 제스처 1회가 필요합니다</small>';
+        fsPromptEl.innerHTML = '<button>전체화면 시작</button><small>화면 아무 곳이나 클릭(또는 아무 키)하면 전체화면이 됩니다 — 브라우저 보안상 이 기기의 제스처 1회가 필요합니다</small>';
         fsPromptEl.querySelector("button").onclick = (e) => { e.stopPropagation(); osFS(true); showFsPrompt(false); };
         document.body.appendChild(fsPromptEl);
       }
@@ -361,7 +361,7 @@
     clearTimeout(vT);
     if (!text) { p.hidden = true; return; }
     p.hidden = false; p.textContent = "";
-    if (cmd) { const b = document.createElement("b"); b.textContent = "⚡" + cmd + " "; p.appendChild(b); }
+    if (cmd) { const b = document.createElement("b"); b.textContent = "[" + cmd + "] "; p.appendChild(b); }
     p.appendChild(document.createTextNode(text));
     vT = setTimeout(() => { p.hidden = true; }, 4000);
   }
@@ -409,7 +409,7 @@
     rec.onend = () => { if (voiceOn) { try { rec.start(); } catch (e) {} } };  // iOS: 침묵 시 자동종료 → 재시작
     rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { voiceOn = false; updateMicBtn(); vPill("마이크 권한이 거부되었습니다"); } };
     voiceOn = true; try { rec.start(); } catch (e) {}
-    updateMicBtn(); vPill("🎤 듣는 중… (다음/이전·N페이지·아래로·클릭·레이저·이름)");
+    updateMicBtn(); vPill("듣는 중… (다음/이전·N페이지·아래로·클릭·레이저·이름)");
   }
 
   // ---------- 제스처 제어(제어 전용, 인라인 카메라) ----------
@@ -419,7 +419,7 @@
   let gesZoom = +(localStorage.getItem("psGesZoom") || 1);   // 표시 줌: 1=전체 프레임(contain), >1 확대
   let gesCamId = localStorage.getItem("psGesCam") || "";      // 선택 렌즈(deviceId) — 렌즈 전환=광학 화각 변경
   let gesMirror = true;                                        // 전면=거울, 후면=정방향(자동 감지)
-  function updateGesBtn(loading) { const b = document.getElementById("gesbtn"); if (b) { b.classList.toggle("on", gesOn); b.textContent = loading ? "⏳" : "🖐"; } }
+  function updateGesBtn(loading) { const b = document.getElementById("gesbtn"); if (b) { b.classList.toggle("on", gesOn); b.textContent = loading ? "..." : "제스처"; } }
   function gesStat(t) { if (gesWrap) gesWrap.querySelector(".gstat").textContent = t; }
   async function toggleGesture() {
     if (gesOn) {
@@ -438,8 +438,8 @@
         gesWrap = document.createElement("div"); gesWrap.className = "geswrap";
         gesWrap.innerHTML = '<video muted playsinline autoplay></video><canvas class="gskel"></canvas><div class="gstat">…</div>'
           + '<div class="gzoom">'
-          + '<button class="gcam">📷</button>'
-          + '<span>🔍</span><input class="gdz" type="range" min="0.5" max="2" step="0.05"><b class="gzv"></b>'
+          + '<button class="gcam">렌즈</button>'
+          + '<span>줌</span><input class="gdz" type="range" min="0.5" max="2" step="0.05"><b class="gzv"></b>'
           + '<span class="gnzw" hidden>· Z</span><input class="gnz" type="range" hidden><b class="gnzv" hidden></b>'
           + '</div>';
         document.body.appendChild(gesWrap);
@@ -478,7 +478,7 @@
           const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
           const cur = gesStream.getVideoTracks()[0];
           const name = (cur.label || "").replace(/camera/i, "").trim() || ("렌즈 " + (cams.findIndex((d) => d.deviceId === (cur.getSettings().deviceId)) + 1));
-          gesStat("📷 " + name.slice(0, 22));
+          gesStat(name.slice(0, 22));
         } catch (e) {}
       }
       // ---- 네이티브(하드웨어) 줌: 트랙이 zoom 능력 지원 시 슬라이더 노출 ----
@@ -496,7 +496,7 @@
       }
       addEventListener("orientationchange", () => setTimeout(() => { if (gesOn) openCam().catch(() => {}); }, 400));  // 회전 → 카메라 재시작
       await openCam();
-      gesWrap.hidden = false; gesOn = true; updateGesBtn(); gesStat("🖐 손 대기");
+      gesWrap.hidden = false; gesOn = true; updateGesBtn(); gesStat("손 대기");
       // --- 상태 머신 ---
       let cool = 0, palmTrail = [], pinchHeld = false, fistY = null, lasering = false, lastVT = -1;
       const mx = (x) => (gesMirror ? 1 - x : x), gnow = () => performance.now();
@@ -563,17 +563,17 @@
           const lm = (r.landmarks && r.landmarks[0]) || null;
           drawSkel(lm);
           const t = gnow();
-          if (g === "Pointing_Up" && lm) { const f = dispFrac(lm[8]); emit({ t: "laser", x: f.x, y: f.y, on: true }); laser(f.x, f.y, true); lasering = true; gesStat("☝️ 레이저"); }
+          if (g === "Pointing_Up" && lm) { const f = dispFrac(lm[8]); emit({ t: "laser", x: f.x, y: f.y, on: true }); laser(f.x, f.y, true); lasering = true; gesStat("레이저"); }
           else {
             if (lasering) { emit({ t: "laser", on: false }); laser(0, 0, false); lasering = false; }
-            if (lm && !pinchHeld && gdist(lm[4], lm[8]) < 0.055 && t > cool) { pinchHeld = true; cool = t + 900; const c = dispFrac({ x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }); if (curType() === "iframe") { const fr = deviceEl.querySelector("iframe.embed"); if (fr && fr.contentWindow) fr.contentWindow.postMessage({ __ps: 1, t: "applyTap", fx: c.x, fy: c.y }, "*"); emit({ t: "tap", kind: "iframe", x: c.x, y: c.y }); } else emit({ t: "tap", kind: "page", x: c.x, y: c.y }); gesStat("🤏 클릭"); }
+            if (lm && !pinchHeld && gdist(lm[4], lm[8]) < 0.055 && t > cool) { pinchHeld = true; cool = t + 900; const c = dispFrac({ x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }); if (curType() === "iframe") { const fr = deviceEl.querySelector("iframe.embed"); if (fr && fr.contentWindow) fr.contentWindow.postMessage({ __ps: 1, t: "applyTap", fx: c.x, fy: c.y }, "*"); emit({ t: "tap", kind: "iframe", x: c.x, y: c.y }); } else emit({ t: "tap", kind: "page", x: c.x, y: c.y }); gesStat("클릭"); }
             else if (lm && pinchHeld && gdist(lm[4], lm[8]) > 0.09) pinchHeld = false;
-            if (g === "Closed_Fist" && lm) { const y = lm[0].y; if (fistY === null) fistY = y; const dy = y - fistY; if (Math.abs(dy) > 0.025) { vScroll(dy * 2.2); fistY = y; } gesStat("✊ 스크롤"); palmTrail = []; }
+            if (g === "Closed_Fist" && lm) { const y = lm[0].y; if (fistY === null) fistY = y; const dy = y - fistY; if (Math.abs(dy) > 0.025) { vScroll(dy * 2.2); fistY = y; } gesStat("스크롤"); palmTrail = []; }
             else { fistY = null;
-              if (g === "Open_Palm" && lm) { const x = mx(lm[0].x); palmTrail.push({ x, t }); palmTrail = palmTrail.filter((p) => t - p.t < 380); const dx = x - palmTrail[0].x; if (Math.abs(dx) > 0.24 && t > cool) { cool = t + 1000; palmTrail = []; go(cur + (dx > 0 ? 1 : -1)); gesStat(dx > 0 ? "👋 다음 ▶" : "👋 ◀ 이전"); } else gesStat("👋 스와이프"); }
+              if (g === "Open_Palm" && lm) { const x = mx(lm[0].x); palmTrail.push({ x, t }); palmTrail = palmTrail.filter((p) => t - p.t < 380); const dx = x - palmTrail[0].x; if (Math.abs(dx) > 0.24 && t > cool) { cool = t + 1000; palmTrail = []; go(cur + (dx > 0 ? 1 : -1)); gesStat(dx > 0 ? "다음" : "이전"); } else gesStat("스와이프"); }
               else { palmTrail = [];
-                if (g === "Victory" && t > cool) { cool = t + 1200; toggleGrid(); gesStat("✌️ 그리드"); }
-                else gesStat(g && g !== "None" ? g : "🖐 손 대기");
+                if (g === "Victory" && t > cool) { cool = t + 1200; toggleGrid(); gesStat("그리드"); }
+                else gesStat(g && g !== "None" ? g : "손 대기");
               }
             }
           }
@@ -626,7 +626,7 @@
   }).catch((e) => {
     ensure();
     deviceEl.innerHTML = (e && e.message === "EXPIRED")
-      ? '<div class="err">⏳ 이 룸은 만료되었습니다 (24시간 경과).<br>발표자에게 새 룸을 요청하세요.</div>'
+      ? '<div class="err">이 룸은 만료되었습니다 (24시간 경과).<br>발표자에게 새 룸을 요청하세요.</div>'
       : '<div class="err">slides.json 로드 실패</div>';
   });
   connect();

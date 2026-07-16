@@ -36,7 +36,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>🛡 AirCast 관리자 <small>룸은 24시간 뒤 파기(접근 차단) — 여기서만 열람·연장·영구삭제</small></h1>
+  <h1>AirCast 관리자 <small>룸은 24시간 뒤 파기(접근 차단) — 여기서만 열람·연장·영구삭제</small></h1>
 
   <div class="card">
     <div class="row">
@@ -78,13 +78,13 @@
         const el=document.createElement("div"); el.className="rm";
         el.innerHTML =
           '<div class="top"><span class="id">'+r.id+'</span>'+
-          '<span class="badge '+(r.expired?"b-dead":"b-live")+'">'+(r.expired?"⏳ 파기됨(관리자만)":"🟢 활성 · "+remain(r.expiresAt))+'</span></div>'+
+          '<span class="badge '+(r.expired?"b-dead":"b-live")+'">'+(r.expired?"파기됨(관리자만)":"활성 · "+remain(r.expiresAt))+'</span></div>'+
           '<div class="meta">생성 '+fmt(r.createdAt)+' · 슬라이드 '+r.slides+'장 · 자산 '+r.assets+'개</div>'+
           '<div class="acts">'+
-            '<a target="_blank" href="/present?room='+r.id+'&k='+encodeURIComponent(TOKEN)+'">🎥 보기</a>'+
-            '<a target="_blank" href="/page?room='+r.id+'&k='+encodeURIComponent(TOKEN)+'">📄 덱</a>'+
-            '<button class="rn" data-rn="'+r.id+'">♻️ 24h 연장</button>'+
-            '<button class="del" data-del="'+r.id+'">🗑 영구삭제</button>'+
+            '<a target="_blank" href="/present?room='+r.id+'&k='+encodeURIComponent(TOKEN)+'">보기</a>'+
+            '<a target="_blank" href="/page?room='+r.id+'&k='+encodeURIComponent(TOKEN)+'">덱</a>'+
+            '<button class="rn" data-rn="'+r.id+'">24h 연장</button>'+
+            '<button class="del" data-del="'+r.id+'">영구삭제</button>'+
           '</div>';
         box.appendChild(el);
       });
