@@ -1,87 +1,112 @@
-# AirCast 📡
+<div align="center">
 
-> 폰이 리모컨이자 미러 — **보면서 조종하는 라이브 웹 프레젠터.**
+# 📡 AirCast
 
-노트북(큰 화면)은 발표를 띄우고, 폰은 같은 화면을 보면서 조종합니다. 폰에서의 **터치·스크롤·레이저·음성·손 제스처**가 발표 화면에 실시간으로 반영됩니다. 슬라이드는 이미지뿐 아니라 **라이브 웹페이지(iframe)** 도 그대로 임베드해 시연할 수 있습니다.
+**Your phone is the remote *and* the mirror — a live web presenter.**
 
-- **의존성 0** — Node 내장 모듈만(WebSocket 서버 직접 구현). `npm install` 없음.
-- **어디서나 접속** — 로컬 실행 후 Cloudflare 퀵터널 한 줄이면 공유 URL 완성.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](package.json)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff69b4.svg)](CONTRIBUTING.md)
+[![GitHub Stars](https://img.shields.io/github/stars/tykimos/aircast?style=social)](https://github.com/tykimos/aircast/stargazers)
 
-## 빠른 시작
+**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
+
+<img src="docs/img/present.png" alt="AirCast presenter view" width="720" />
+
+</div>
+
+Present on any laptop. Control from any phone. Every touch, scroll, laser dot,
+voice command, and hand gesture on your phone is mirrored to the big screen in
+real time — and your slides can even be **live web pages**, not just images.
+
+One tiny Node.js file. **Zero npm dependencies.** Share a QR code and go.
+
+## ✨ Features
+
+| | Feature | Description |
+|---|---|---|
+| 🪞 | **Two mirror modes** | Presentation-led (laptop is source of truth) or mobile-led (big screen mirrors your phone, pixel-exact) — per slide |
+| 📱 | **Phone remote** | Prev/next, page jump, scroll, tap — coordinates sync 1:1 both ways |
+| 🔴 | **Laser pointer** | Press-and-point on the phone, red dot on every screen |
+| 🌐 | **Live web slides** | Embed any web page as a slide; with a one-line agent script, even inner scrolling, modals, and taps mirror across devices |
+| 👥 | **Audience page** | Attendees follow along read-only and chat — messages float over the presenter screen as translucent bubbles |
+| 🚪 | **Rooms + QR** | Create a room, upload images, share one QR/link — presenter, remote, and audience URLs generated instantly |
+| 🎤 | **Voice control** | "Next", "page 15", "scroll down", or say a slide's name to jump (Korean built in, easy to extend) |
+| 🖐 | **Hand gestures** | MediaPipe in-browser: swipe = navigate, point = laser, pinch = click, fist = scroll — with live skeleton overlay |
+| 🎯 | **Rear-camera screen mapping** | Point the phone's rear camera at the projector, tap the 4 screen corners once — your hand *on the projected screen* becomes the laser/cursor (perspective homography, solved in ~30 lines) |
+| ▦ | **Pixel grid & one-way lock** | Debug overlay for pixel-perfect alignment; lock the presenter against local input |
+
+## 🚀 Quick Start
 
 ```bash
-node server.js                 # http://localhost:7788
-# (선택) 외부 공유:
-cloudflared tunnel --url http://localhost:7788
+git clone https://github.com/tykimos/aircast.git && cd aircast
+node server.js          # → http://localhost:7788
 ```
 
-| 경로 | 용도 |
+| URL | Who opens it |
 |---|---|
-| `/present` | 🎥 발표 화면 (노트북/큰 화면) |
-| `/control` | 📱 제어 (폰 리모컨 — 미러 + 버튼) |
-| `/gesture` | 🖐 손 제스처 제어 (웹캠, MediaPipe) |
-| `/page` | 📄 페이지 관리 (순서·삭제·모드 변경) |
+| `/present` | 🎥 The big screen (laptop / projector) |
+| `/control` | 📱 The presenter's phone |
+| `/join` | 👥 The audience (view + chat) |
+| `/room` | 🚪 Create a room, upload slides, get QR codes |
+| `/gesture` | 🖐 Camera gesture control (front or rear) |
+| `/page` | 📄 Deck manager (reorder / delete / mode) |
 
-같은 `?room=` 파라미터를 쓰는 접속끼리 실시간 동기화됩니다(기본 `main`). 늦게 접속해도 현재 슬라이드·스크롤 상태로 즉시 맞춰집니다.
+Want a public URL? One line: `cloudflared tunnel --url http://localhost:7788`
 
-## 기능
+Everything on the same `?room=` parameter stays in sync — late joiners snap to
+the current slide, scroll position, and recent chat instantly.
 
-### 두 가지 미러 모드 (슬라이드별, slides.json `mode`)
-| 모드 | 기준 | 발표 | 제어(폰) |
-|---|---|---|---|
-| `1` 프레젠테이션 주도 | 발표 해상도 | 화면 채움 | 전체를 축소해 미리보기 |
-| `2` 모바일 주도 | 폰 실제영역 | 폰 화면을 그대로 미러(점선 프레임+해상도 표시) | 실제 크기로 조작 |
+## 🧠 How it works
 
-어느 모드든 비기준 쪽이 기준 크기로 렌더 후 축소되므로 **좌표가 1:1 동기화**됩니다.
+```mermaid
+graph LR
+  P["🎥 /present<br/>big screen"] <--> S["server.js<br/>zero-dep WebSocket<br/>room state"]
+  C["📱 /control<br/>phone remote"] <--> S
+  J["👥 /join<br/>audience + chat"] <--> S
+  G["🖐 /gesture<br/>MediaPipe hands"] <--> S
+  C -.->|postMessage| E["embed-agent.js<br/>inside live iframe slides"]
+```
 
-### 제어(폰) 기능
-- **◀ / 다음 ▶** (다음은 2행 병합 대형 버튼) · **페이지 콤보박스**로 점프
-- **⛶ 전체화면** — 발표를 슬라이드쇼로 전환(진입만 발표 기기에서 1제스처 필요 — 브라우저 보안)
-- **▦ 그리드** — 좌표 격자 오버레이(양쪽 동기, 픽셀 정합 확인용)
-- **🔴 레이저** — 누르는 동안 빨간 포인터(발표·제어 양쪽 표시). 이미지/텍스트 슬라이드는 자동 ON, iframe(시연)은 자동 OFF
-- **🎤 음성 제어** — 한국어 전사 → "다음/이전 · N페이지 · 슬라이드 이름 · 아래로/위로 · 클릭 · 레이저 · 그리드 · 전체화면"
-- **🖐 제스처 제어** — MediaPipe 손 인식(브라우저 내 WASM):
-  👋 스와이프=페이지 · ☝️ 포인팅=레이저 · 🤏 핀치=클릭 · ✊ 상하=스크롤 · ✌️=그리드.
-  손 스켈레톤을 슬라이드 위 반투명 오버레이로 표시(표시·추론이 동일 픽셀이라 방향/줌 무관 정합), 표시 줌 + 렌즈 전환(광학) + 하드웨어 줌(지원 기기) 제공
-- **➡ 단방향** — 켜면 발표 쪽 입력 전면 차단(폰만 조종)
+- `server.js` implements RFC6455 WebSocket frames **by hand** — no `ws`, no `express`, nothing to install.
+- The non-reference side renders at the reference resolution and scales down, so **fractional coordinates match 1:1** on every device.
+- Inference for gestures runs on an intermediate canvas (`drawImage`) — this sidesteps iOS Safari's WebGL rotation bug so skeleton overlays stay aligned in landscape.
+- The rear-camera mode solves a 3×3 perspective homography from 4 tapped corners via direct 8×8 Gaussian elimination (corner error ≈ 2e-16).
 
-### 라이브 웹페이지 임베드 + 내부 미러링
-`slides.json`에 `{"type":"iframe","url":"...","mirror":true}` 로 웹페이지를 슬라이드로 넣을 수 있습니다.
-임베드한 사이트(본인 소유)에 스크립트 한 줄을 추가하면 **내부 스크롤(팝업·모달 포함)·탭·터치 표시까지** 발표에 미러링됩니다:
+## 🖼 Screens
+
+| Presenter | Phone remote | Room sharing |
+|---|---|---|
+| ![present](docs/img/present.png) | ![control](docs/img/control.png) | ![room](docs/img/room.png) |
+
+## 🔌 Mirroring inside live web slides
+
+Add one line to any page **you own** that you embed as a slide:
 
 ```html
-<script defer src="https://<aircast-호스트>/embed-agent.js"></script>
+<script defer src="https://<your-aircast-host>/embed-agent.js"></script>
 ```
 
-embed-agent는 iframe으로 임베드됐을 때만 동작하며, 스크롤바 폭 제거·동일 웹폰트 강제(발표/폰 개행·크기 일치)도 함께 처리합니다.
+The agent (active only when iframed) mirrors inner scrolling — including
+popups/modals via element-path matching — replays taps at the same
+coordinates, hides scrollbars, and pins a common web font so line breaks
+match across devices.
 
-## slides.json
+## 🗺 Roadmap
 
-```jsonc
-{
-  "title": "발표",
-  "slides": [
-    { "type": "html",   "mode": 1, "bg": "#0b0d12", "html": "<h1>표지</h1>" },
-    { "type": "image",  "mode": 1, "src": "/assets/s-001.png", "fit": "contain" },  // fit: contain|width|none
-    { "type": "image",  "mode": 2, "src": "/assets/long.svg",  "fit": "width" },    // 세로 스크롤 미러
-    { "type": "iframe", "mode": 2, "name": "데모", "url": "https://example.com", "mirror": true }
-  ]
-}
-```
+- [x] Participant page with chat overlay
+- [x] Rooms, uploads, QR sharing
+- [x] Rear-camera screen mapping (homography)
+- [ ] PDF deck upload (client-side rendering)
+- [ ] Multi-language voice command packs
+- [ ] Auto screen-corner detection (no manual calibration)
+- [ ] E2E tests in CI
 
-`/page` 에서 순서·삭제·모드(🖥 가로/📱 세로)를 GUI로 편집하고 저장하면 접속 중인 발표·제어가 자동 갱신됩니다.
+## 🤝 Contributing
 
-## 아키텍처
+Issues and PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+The only hard rule: **zero runtime dependencies stays zero.**
 
-```
-[발표 /present] ←── WebSocket(방 단위 브로드캐스트, 상태 보관) ──→ [제어 /control · /gesture]
-        │                        server.js (Node 내장, 의존성 0)              │
-        └── iframe(embed-agent) ── postMessage: 내부 스크롤·탭 미러 ──────────┘
-```
+## 📄 License
 
-- 서버는 방(room)별 마지막 상태(슬라이드·스크롤·그리드 등)를 보관 → 새 접속자 즉시 동기화
-- 메시지: `slide` `nav` `scroll` `scrollBy` `tap` `touch` `laser` `grid` `oneway` `slideview` `size` `reload`
-
-## 라이선스
-
-MIT © [tykimos](https://github.com/tykimos)
+[MIT](LICENSE) © [Taeyoung Kim (tykimos)](https://github.com/tykimos)
