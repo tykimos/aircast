@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>룸 만들기 · AirCast</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  :root{--blue:#3182F6;--blue7:#1B64DA;--ink:#191F28;--sub:#4E5968;--weak:#8B95A1;--line:#E5E8EB;--bg:#F2F4F6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{touch-action:manipulation;font-family:inherit;cursor:pointer}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",sans-serif;background:var(--bg);color:var(--ink);
+    -webkit-font-smoothing:antialiased;min-height:100dvh}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom))}
+  h1{font-size:22px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+  h1 small{font-size:12px;color:var(--weak);font-weight:700}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px;box-shadow:0 2px 12px rgba(40,70,140,.05)}
+  .card h2{font-size:15px;font-weight:800;margin-bottom:10px}
+  .btn{width:100%;padding:15px;border:none;border-radius:13px;background:var(--blue);color:#fff;font-size:16px;font-weight:800}
+  .btn:active{background:var(--blue7)}
+  .btn.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+  .row{display:flex;gap:8px}
+  .row input{flex:1;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 13px;font-size:15px;outline:none;min-width:0}
+  .row input:focus{border-color:var(--blue)}
+  .row .btn{width:auto;padding:0 18px}
+  #status{font-size:12.5px;font-weight:700;color:var(--weak);min-height:16px;margin-top:8px}
+  .roomid{font-size:26px;font-weight:800;color:var(--blue);letter-spacing:.04em}
+  .links{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  .lk{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .lk .role{flex:0 0 74px;font-size:13px;font-weight:800}
+  .lk .url{flex:1;min-width:0;font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lk button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:9px;font-size:12px;font-weight:800;padding:8px 10px}
+  .qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+  .qr{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+  .qr b{display:block;font-size:13px;font-weight:800;margin-bottom:8px}
+  .qr .box{background:#fff;border-radius:10px;padding:8px;display:inline-block}
+  .qr svg{display:block;width:120px;height:120px}
+  .drop{border:2px dashed #BBD6FB;border-radius:14px;padding:22px;text-align:center;color:var(--sub);font-size:14px;font-weight:600;background:#F7FAFF}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .thumbs img{width:72px;height:41px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+  a{color:var(--blue);font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📡 AirCast 룸 <small>만들고 · 올리고 · QR로 공유</small></h1>
+
+  <div class="card" id="createCard">
+    <h2>1. 룸 만들기</h2>
+    <button class="btn" id="mk">+ 새 룸 만들기</button>
+    <div class="row" style="margin-top:10px">
+      <input id="openId" placeholder="기존 룸 ID 열기 (예: a1b2c3)" maxlength="32" />
+      <button class="btn sec" id="openBtn">열기</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card" id="upCard" hidden>
+    <h2>2. 발표 자료 올리기 <small id="roomTag" style="color:var(--weak)"></small></h2>
+    <label class="drop" id="drop">
+      🖼 슬라이드 이미지를 선택하세요 (여러 장, 순서=파일명순)
+      <input type="file" id="files" accept="image/*" multiple hidden />
+    </label>
+    <div class="thumbs" id="thumbs"></div>
+    <button class="btn" id="up" style="margin-top:12px" disabled>업로드 & 덱 만들기</button>
+    <div id="upstatus" style="font-size:12.5px;font-weight:700;color:var(--weak);min-height:16px;margin-top:8px"></div>
+  </div>
+
+  <div class="card" id="shareCard" hidden>
+    <h2>3. 공유 — 링크/QR만 보내면 끝</h2>
+    <div>룸 ID: <span class="roomid" id="rid"></span></div>
+    <div class="links" id="links"></div>
+    <div class="qrs" id="qrs"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  let room = "";
+  const $ = (id) => document.getElementById(id);
+  const setStatus = (t) => { $("status").textContent = t; };
+
+  function shareLinks() {
+    const base = location.origin;
+    return [
+      ["🎥 발표", base + "/present?room=" + room],
+      ["📱 제어", base + "/control?room=" + room],
+      ["👥 참가", base + "/join?room=" + room],
+    ];
+  }
+  function renderShare() {
+    $("rid").textContent = room;
+    $("roomTag").textContent = "room:" + room;
+    const links = $("links"); links.textContent = "";
+    const qrs = $("qrs"); qrs.textContent = "";
+    shareLinks().forEach(([label, url]) => {
+      const lk = document.createElement("div"); lk.className = "lk";
+      lk.innerHTML = '<span class="role">' + label + '</span><span class="url"></span>';
+      lk.querySelector(".url").textContent = url;
+      const cp = document.createElement("button"); cp.textContent = "복사";
+      cp.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(url); cp.textContent = "복사됨✓"; setTimeout(() => cp.textContent = "복사", 1200); };
+      lk.appendChild(cp); links.appendChild(lk);
+      // QR (클라이언트 생성)
+      const q = document.createElement("div"); q.className = "qr";
+      const b = document.createElement("b"); b.textContent = label; q.appendChild(b);
+      const box = document.createElement("div"); box.className = "box";
+      try {
+        const code = qrcode(0, "M"); code.addData(url); code.make();
+        box.innerHTML = code.createSvgTag({ cellSize: 3, margin: 2 });
+      } catch (e) { box.textContent = "QR 실패"; }
+      q.appendChild(box); qrs.appendChild(q);
+    });
+    $("shareCard").hidden = false; $("upCard").hidden = false;
+  }
+
+  $("mk").onclick = async () => {
+    setStatus("룸 생성 중…");
+    try {
+      const r = await fetch("/api/rooms", { method: "POST" }).then((x) => x.json());
+      if (!r.ok) throw new Error(r.error || "?");
+      room = r.id; setStatus("룸 생성됨: " + room); renderShare();
+    } catch (e) { setStatus("생성 실패: " + e.message); }
+  };
+  $("openBtn").onclick = () => {
+    const v = $("openId").value.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(v)) { setStatus("룸 ID 형식이 올바르지 않습니다"); return; }
+    room = v; setStatus("룸 열림: " + room); renderShare();
+  };
+
+  // ---- 업로드 ----
+  let picked = [];
+  $("files").onchange = () => {
+    picked = [...$("files").files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const th = $("thumbs"); th.textContent = "";
+    picked.slice(0, 30).forEach((f) => { const img = document.createElement("img"); img.src = URL.createObjectURL(f); th.appendChild(img); });
+    $("up").disabled = !picked.length;
+    $("upstatus").textContent = picked.length + "장 선택됨";
+  };
+  $("drop").onclick = () => $("files").click();
+
+  const toB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+
+  $("up").onclick = async () => {
+    if (!room || !picked.length) return;
+    $("up").disabled = true; $("upstatus").textContent = "업로드 중… 0/" + picked.length;
+    try {
+      const paths = [];
+      for (let i = 0; i < picked.length; i += 5) {                    // 5장씩 배치 업로드
+        const batch = picked.slice(i, i + 5);
+        const files = [];
+        for (const f of batch) files.push({ name: f.name, data: await toB64(f) });
+        const r = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room, files }) }).then((x) => x.json());
+        if (!r.ok) throw new Error(r.error || "?");
+        paths.push(...r.paths);
+        $("upstatus").textContent = "업로드 중… " + Math.min(i + 5, picked.length) + "/" + picked.length;
+      }
+      const deck = { title: "발표 · " + room, slides: paths.map((p) => ({ type: "image", mode: 1, src: p, fit: "contain" })) };
+      const sv = await fetch("/api/slides?room=" + room, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(deck) }).then((x) => x.json());
+      if (!sv.ok) throw new Error(sv.error || "?");
+      $("upstatus").textContent = "완료! " + sv.count + "장 덱 생성 — 아래 QR/링크로 공유하세요. (편집: /page?room=" + room + ")";
+    } catch (e) { $("upstatus").textContent = "실패: " + e.message; }
+    $("up").disabled = false;
+  };
+})();
+</script>
+</body>
+</html>

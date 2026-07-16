@@ -57,6 +57,7 @@
 
   <script>
     let title = "발표", items = [];
+    const ROOM = new URLSearchParams(location.search).get("room") || "main";
     const listEl = document.getElementById("list"), statusEl = document.getElementById("status");
     function setStatus(t, ok) { statusEl.textContent = t; statusEl.style.color = ok ? "#16a34a" : "var(--weak)"; }
     function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
@@ -99,14 +100,14 @@
 
     function load(){
       setStatus("불러오는 중…");
-      fetch("slides.json?ts="+Date.now()).then(function(r){return r.json();}).then(function(d){
+      fetch("slides.json?room="+ROOM+"&ts="+Date.now()).then(function(r){return r.json();}).then(function(d){
         title = d.title || "발표"; items = d.slides || []; render(); setStatus("불러옴 · "+items.length+"장", true);
       }).catch(function(e){ setStatus("불러오기 실패: "+e); });
     }
     document.getElementById("reload").onclick = function(){ if(confirm("저장 안 한 변경은 사라집니다. 다시 불러올까요?")) load(); };
     document.getElementById("save").onclick = function(){
       setStatus("저장 중…");
-      fetch("/api/slides",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,slides:items})})
+      fetch("/api/slides?room="+ROOM,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,slides:items})})
         .then(function(r){return r.json();}).then(function(d){
           if(d.ok) setStatus("저장 완료 · "+d.count+"장 (발표·제어 자동 갱신)", true);
           else setStatus("저장 실패: "+(d.error||"?"));
