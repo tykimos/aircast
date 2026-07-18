@@ -25,17 +25,17 @@ One tiny Node.js file. **Zero npm dependencies.** Share a QR code and go.
 
 | | Feature | Description |
 |---|---|---|
-| | **Two mirror modes** | Presentation-led (laptop is source of truth) or mobile-led (big screen mirrors your phone, pixel-exact) — per slide |
-| | **Phone remote** | Prev/next, page jump, scroll, tap — coordinates sync 1:1 both ways |
-| | **Laser pointer** | Press-and-point on the phone, red dot on every screen |
-| | **Live web slides** | Embed any web page as a slide; with a one-line agent script, even inner scrolling, modals, and taps mirror across devices |
-| | **Audience page** | Attendees follow along read-only and chat — messages float over the presenter screen as translucent bubbles |
-| | **Rooms + QR** | Create a room, upload images, share one QR/link — presenter, remote, and audience URLs generated instantly |
-| | **Voice control** | "Next", "page 15", "scroll down", or say a slide's name to jump (Korean built in, easy to extend) |
-| | **Hand gestures** | MediaPipe in-browser: swipe = navigate, point = laser, pinch = click, fist = scroll — with live skeleton overlay |
-| | **Rear-camera screen mapping** | Point the phone's rear camera at the projector, tap the 4 screen corners once — your hand *on the projected screen* becomes the laser/cursor (perspective homography, solved in ~30 lines) |
-| | **Admin & 24h room lifetime** | Rooms auto-expire after 24h (data kept, public access blocked); `/admin` console lists, views, renews, or purges any room |
-| ▦ | **Pixel grid & one-way lock** | Debug overlay for pixel-perfect alignment; lock the presenter against local input |
+| <img src="docs/icons/mirror.svg" width="18" /> | **Two mirror modes** | Presentation-led (laptop is source of truth) or mobile-led (big screen mirrors your phone, pixel-exact) — per slide |
+| <img src="docs/icons/smartphone.svg" width="18" /> | **Phone remote** | Prev/next, page jump, scroll, tap — coordinates sync 1:1 both ways |
+| <img src="docs/icons/crosshair.svg" width="18" /> | **Laser pointer** | Press-and-point on the phone, red dot on every screen |
+| <img src="docs/icons/globe.svg" width="18" /> | **Live web slides** | Embed any web page as a slide; with a one-line agent script, even inner scrolling, modals, and taps mirror across devices |
+| <img src="docs/icons/users.svg" width="18" /> | **Audience page** | Attendees follow along read-only and chat — messages float over the presenter screen as translucent bubbles |
+| <img src="docs/icons/qr.svg" width="18" /> | **Rooms + QR** | Create a room, upload images, share one QR/link — presenter, remote, and audience URLs generated instantly |
+| <img src="docs/icons/mic.svg" width="18" /> | **Voice control** | "Next", "page 15", "scroll down", or say a slide's name to jump (Korean built in, easy to extend) |
+| <img src="docs/icons/hand.svg" width="18" /> | **Hand gestures** | MediaPipe in-browser: swipe = navigate, point = laser, pinch = click, fist = scroll — with live skeleton overlay |
+| <img src="docs/icons/scan.svg" width="18" /> | **Rear-camera screen mapping** | Point the phone's rear camera at the projector, tap the 4 screen corners once — your hand *on the projected screen* becomes the laser/cursor (perspective homography, solved in ~30 lines) |
+| <img src="docs/icons/shield.svg" width="18" /> | **Admin & 24h room lifetime** | Rooms auto-expire after 24h (data kept, public access blocked); `/admin` console lists, views, renews, or purges any room |
+| <img src="docs/icons/grid.svg" width="18" /> | **Pixel grid & one-way lock** | Debug overlay for pixel-perfect alignment; lock the presenter against local input |
 
 ## Quick Start
 
@@ -46,12 +46,12 @@ node server.js          # → http://localhost:7788
 
 | URL | Who opens it |
 |---|---|
-| `/present` | The big screen (laptop / projector) |
-| `/control` | The presenter's phone |
-| `/join` | The audience (view + chat) |
-| `/room` | Create a room, upload slides, get QR codes |
-| `/gesture` | Camera gesture control (front or rear) |
-| `/page` | Deck manager (reorder / delete / mode) |
+| <img src="docs/icons/monitor.svg" width="18" /> `/present` | The big screen (laptop / projector) |
+| <img src="docs/icons/smartphone.svg" width="18" /> `/control` | The presenter's phone |
+| <img src="docs/icons/users.svg" width="18" /> `/join` | The audience (view + chat) |
+| <img src="docs/icons/qr.svg" width="18" /> `/room` | Create a room, upload slides, get QR codes |
+| <img src="docs/icons/hand.svg" width="18" /> `/gesture` | Camera gesture control (front or rear) |
+| <img src="docs/icons/file.svg" width="18" /> `/page` | Deck manager (reorder / delete / mode) |
 
 Want a public URL? One line: `cloudflared tunnel --url http://localhost:7788`
 
