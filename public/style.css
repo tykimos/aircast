@@ -123,3 +123,8 @@ body.control{overscroll-behavior:none}
 .cbub.fade{opacity:0}
 @keyframes cin{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 .slideview .chatlayer{display:flex}   /* 슬라이드쇼에서도 채팅 표시 */
+
+/* 모던 라인 아이콘(버튼 내 인라인 SVG) */
+.ctl-row .btn svg{width:21px;height:21px;display:block;margin:0 auto}
+.bignext svg{width:22px;height:22px;vertical-align:-5px}
+.hud #fsbtn svg{width:16px;height:16px;vertical-align:-3px}
